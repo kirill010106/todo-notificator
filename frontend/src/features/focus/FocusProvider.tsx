@@ -9,7 +9,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, errorText } from "../../lib/api";
 import { command, actionNotice } from "../../lib/commands";
-import { playSecretSound } from "../../lib/sound";
+import { chime, playSecretSound } from "../../lib/sound";
 import type { Session, FocusSnapshot, Task } from "../../lib/types";
 import { Button, Sheet } from "../../components/ui";
 import { useApp } from "../../app/context";
@@ -122,7 +122,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   const phase: Phase =
     state?.phase === "recovery_break"
       ? "rest"
-      : state?.phase === "extra_break" && breakSeconds > 0
+      : state?.phase === "extra_break"
         ? "extra-break"
         : session
           ? "focus"
@@ -144,7 +144,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     await client.cancelQueries({ queryKey: ["focus"] });
     try {
       const result = await command(data.user.id, path, body);
-      if (path.endsWith("/stop") && (body as { action?: string } | undefined)?.action === "abandoned")
+      if (path.endsWith("/stop") && (body as { action?: string } | undefined)?.action === "abandoned" && !result.result?.pomodoro_counted)
         playSecretSound(data.user.id);
       client.setQueryData(["focus"], { focus: result.focus });
       setNow(Date.now());
@@ -202,13 +202,21 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       session &&
       phase === "focus" &&
       seconds === 0 &&
-      !running.current &&
+      !busy && !running.current &&
       attempted.current !== session.id
     ) {
       attempted.current = session.id;
-      void stop("completed", false);
+      void query.refetch().then(async result => {
+        if (!result.isError) {
+          if (result.data?.focus.phase === "recovery_break") {
+            chime();
+            notify("Рабочий интервал завершён.");
+          }
+          await refresh();
+        }
+      });
     }
-  }, [session?.id, phase, seconds]);
+  }, [session?.id, phase, seconds, busy]);
   return (
     <Context.Provider
       value={{
@@ -245,9 +253,9 @@ export function FocusProvider({ children }: { children: ReactNode }) {
         },
         retry: () => {
           setError("");
-          if (session && phase === "focus" && seconds === 0)
-            void stop("completed", false);
-          else void query.refetch();
+          void query.refetch().then(async result => {
+            if (!result.isError) await refresh();
+          });
         },
       }}
     >

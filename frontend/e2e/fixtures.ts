@@ -101,6 +101,14 @@ export async function fixture(
     { id: 1, name: "Работа" },
     { id: 2, name: "Личное" },
   ];
+  const settle = () => {
+    if (active && phase === "focus" && Date.now() >= Date.parse(active.started_at) + 1500000) {
+      breakUntil = Date.parse(active.started_at) + 1500000 + (count === 3 ? 900000 : 300000);
+      count = (count + 1) % 4;
+      active = null;
+      phase = "recovery_break";
+    }
+  };
   const focus = () => ({
     cancel_until: active
       ? new Date(Date.parse(active.started_at) + 30000).toISOString()
@@ -140,6 +148,7 @@ export async function fixture(
     const url = new URL(route.request().url());
     const path = url.pathname.replace("/api/v1", "");
     const method = route.request().method();
+    if (method === "GET") settle();
     const result = {
       pomodoro_counted: false,
       task_completed: false,
@@ -161,7 +170,7 @@ export async function fixture(
     if (path === "/pomodoros/9/stop") {
       const request = route.request().postDataJSON();
       const counted =
-        !!active && Date.now() - Date.parse(active.started_at) >= 24 * 60000;
+        !!active && Date.now() - Date.parse(active.started_at) >= 25 * 60000;
       active = null;
       phase =
         request.action === "completed" && counted ? "recovery_break" : "idle";
@@ -174,7 +183,7 @@ export async function fixture(
       }
     }
     if (path.endsWith("/pause") && active) {
-      active.breaks_used = 1;
+      active = null;
       phase = "extra_break";
       breakUntil = Date.now() + 300000;
     }

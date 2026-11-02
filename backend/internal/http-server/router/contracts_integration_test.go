@@ -165,12 +165,30 @@ func TestAPIContracts(t *testing.T) {
 		require.Equal(t, "extra_break", paused["focus"].(map[string]any)["phase"])
 		resumed := request("POST", "/me/focus/resume", "", "resume", 200)
 		require.Equal(t, "focus", resumed["focus"].(map[string]any)["phase"])
+		newID := int64(resumed["focus"].(map[string]any)["session"].(map[string]any)["id"].(float64))
+		require.NotEqual(t, sessionID, newID)
+		sessionID = newID
 		_, err := store.DB.ExecContext(ctx, `UPDATE pomodoro_sessions SET started_at=CURRENT_TIMESTAMP-INTERVAL '25 minutes' WHERE id=$1`, sessionID)
 		require.NoError(t, err)
 		finished := request("POST", fmt.Sprintf("/pomodoros/%d/stop", sessionID), `{"action":"completed","finish_task":false}`, "finish", 200)
 		require.Equal(t, "recovery_break", finished["focus"].(map[string]any)["phase"])
 		idle := request("POST", "/me/focus/rest/finish", "", "rest-finish", 200)
 		require.Equal(t, "idle", idle["focus"].(map[string]any)["phase"])
+	})
+	t.Run("bootstrap settles overdue focus before returning statistics", func(t *testing.T) {
+		var before int
+		require.NoError(t, store.DB.QueryRowContext(ctx, `SELECT COALESCE(total_pomodoros,0) FROM user_stats WHERE user_id=$1`, user).Scan(&before))
+		started := request("POST", "/pomodoros/start", `{}`, "bootstrap-focus-start", 201)
+		id := int64(started["session"].(map[string]any)["id"].(float64))
+		_, err := store.DB.ExecContext(ctx, `UPDATE pomodoro_sessions SET started_at=CURRENT_TIMESTAMP-INTERVAL '1 hour' WHERE id=$1`, id)
+		require.NoError(t, err)
+		for i := 0; i < 2; i++ {
+			loaded := request("GET", "/me/bootstrap", "", "", 200)
+			require.Equal(t, "recovery_break", loaded["focus"].(map[string]any)["phase"])
+			require.Equal(t, float64(before+1), loaded["stats"].(map[string]any)["total_pomodoros"])
+			require.Nil(t, loaded["active_pomodoro"])
+		}
+		request("POST", "/me/focus/rest/finish", "", "bootstrap-rest-finish", 200)
 	})
 	t.Run("reminder contract and profile limits", func(t *testing.T) {
 		created := request("POST", "/tasks", `{"title":"Reminders","deadline":"2099-01-01T12:00:00Z","reminders":[{"offset_minutes":1640},{"offset_minutes":0}]}`, "reminder-create", 201)

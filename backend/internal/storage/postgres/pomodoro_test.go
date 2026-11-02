@@ -23,6 +23,8 @@ func TestStartPomodoroSession_Success(t *testing.T) {
 	taskID := int64(10)
 
 	expectUserTransaction(mock, userID)
+	mock.ExpectQuery("SELECT id FROM pomodoro_sessions WHERE user_id").WithArgs(userID).
+		WillReturnError(sql.ErrNoRows)
 	mock.ExpectQuery("SELECT id, status, reward_claimed FROM tasks").WithArgs(userID, taskID).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "status", "reward_claimed"}).AddRow(taskID, "pending", false))
 		// 1. Check for absence of active session
@@ -67,6 +69,8 @@ func TestStartPomodoroSession_AlreadyActive(t *testing.T) {
 	userID := int64(42)
 
 	expectUserTransaction(mock, userID)
+	mock.ExpectQuery("SELECT id FROM pomodoro_sessions WHERE user_id").WithArgs(userID).
+		WillReturnError(sql.ErrNoRows)
 	mock.ExpectQuery(regexp.QuoteMeta(`SELECT id from pomodoro_sessions WHERE user_id = $1 AND status = $2`)).
 		WithArgs(userID, domain.PomodoroStatusActive).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(99)) // Active session found
@@ -90,15 +94,14 @@ func TestAddPomodoroBreak_Success(t *testing.T) {
 	userID := int64(42)
 	sessionID := int64(1)
 
-	query := regexp.QuoteMeta(`
-        UPDATE pomodoro_sessions 
-        SET breaks_used = 1, break_started_at=CURRENT_TIMESTAMP, break_ends_at=CURRENT_TIMESTAMP+INTERVAL '5 minutes'
-        WHERE id = $1 AND breaks_used = 0 AND status = $2 AND user_id = $3
-    `)
+	expectUserTransaction(mock, userID)
+	query := "WITH interrupted AS"
 
 	mock.ExpectExec(query).
-		WithArgs(sessionID, domain.PomodoroStatusActive, userID).
+		WithArgs(sessionID, userID).
 		WillReturnResult(sqlmock.NewResult(0, 1)) // 1 affected row
+
+	mock.ExpectCommit()
 
 	err = s.AddPomodoroBreak(context.Background(), userID, sessionID)
 	require.NoError(t, err)
@@ -116,15 +119,14 @@ func TestAddPomodoroBreak_Exhausted(t *testing.T) {
 	userID := int64(42)
 	sessionID := int64(1)
 
-	query := regexp.QuoteMeta(`
-        UPDATE pomodoro_sessions 
-        SET breaks_used = 1, break_started_at=CURRENT_TIMESTAMP, break_ends_at=CURRENT_TIMESTAMP+INTERVAL '5 minutes'
-        WHERE id = $1 AND breaks_used = 0 AND status = $2 AND user_id = $3
-    `)
+	expectUserTransaction(mock, userID)
+	query := "WITH interrupted AS"
 
 	mock.ExpectExec(query).
-		WithArgs(sessionID, domain.PomodoroStatusActive, userID).
+		WithArgs(sessionID, userID).
 		WillReturnResult(sqlmock.NewResult(0, 0)) // 0 affected rows
+
+	mock.ExpectRollback()
 
 	err = s.AddPomodoroBreak(context.Background(), userID, sessionID)
 	require.ErrorIs(t, err, storage.ErrBreakExhausted)
@@ -279,15 +281,14 @@ func TestAddPomodoroBreak_Error(t *testing.T) {
 	userID := int64(42)
 	sessionID := int64(1)
 
-	query := regexp.QuoteMeta(`
-        UPDATE pomodoro_sessions 
-        SET breaks_used = 1, break_started_at=CURRENT_TIMESTAMP, break_ends_at=CURRENT_TIMESTAMP+INTERVAL '5 minutes'
-        WHERE id = $1 AND breaks_used = 0 AND status = $2 AND user_id = $3
-    `)
+	expectUserTransaction(mock, userID)
+	query := "WITH interrupted AS"
 
 	mock.ExpectExec(query).
-		WithArgs(sessionID, domain.PomodoroStatusActive, userID).
+		WithArgs(sessionID, userID).
 		WillReturnError(sql.ErrConnDone)
+
+	mock.ExpectRollback()
 
 	err = s.AddPomodoroBreak(context.Background(), userID, sessionID)
 	require.Error(t, err)

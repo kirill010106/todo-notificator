@@ -33,7 +33,19 @@ func New(log *slog.Logger, pomodoroGetter PomodoroGetter) http.HandlerFunc {
 			return
 		}
 
-		session, err := pomodoroGetter.GetActivePomodoroSession(r.Context(), userID)
+		var session *domain.PomodoroSession
+		var err error
+		if extended, ok := pomodoroGetter.(interface {
+			GetFocusState(context.Context, int64) (domain.FocusState, error)
+		}); ok {
+			focus, focusErr := extended.GetFocusState(r.Context(), userID)
+			session, err = focus.Session, focusErr
+			if err == nil && session == nil {
+				err = storage.ErrSessionNotFound
+			}
+		} else {
+			session, err = pomodoroGetter.GetActivePomodoroSession(r.Context(), userID)
+		}
 		if err != nil {
 			if errors.Is(err, storage.ErrSessionNotFound) {
 				l.Info("no active pomodoro session found")

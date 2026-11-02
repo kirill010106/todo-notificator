@@ -10,13 +10,15 @@ import (
 	"github.com/kirill010106/todo-notificator/internal/storage"
 )
 
-// TODO: stop way to farm points by restarting pomodoro timers
-
 // StartPomodoroSession creates a new active Pomodoro session.
 // If the user already has an active session, storage.ErrSessionActive is returned.
 func (s *Storage) StartPomodoroSession(ctx context.Context, userID int64, taskID *int64) (*domain.PomodoroSession, error) {
 	session := &domain.PomodoroSession{}
 	err := s.withUserTx(ctx, userID, func(tx *sql.Tx) error {
+		txctx := context.WithValue(ctx, transactionKey{}, userTransaction{tx, userID})
+		if err := s.syncFocus(txctx, userID); err != nil {
+			return err
+		}
 		if taskID != nil {
 			if _, err := lockTask(ctx, tx, userID, *taskID); err != nil {
 				return err
@@ -79,26 +81,28 @@ func (s *Storage) GetActivePomodoroSession(ctx context.Context, userID int64) (*
 func (s *Storage) AddPomodoroBreak(ctx context.Context, userID int64, sessionID int64) error {
 	const op = "storage.postgres.AddPomodoroBreak"
 
-	query := `
-        UPDATE pomodoro_sessions 
-        SET breaks_used = 1, break_started_at=CURRENT_TIMESTAMP, break_ends_at=CURRENT_TIMESTAMP+INTERVAL '5 minutes'
-        WHERE id = $1 AND breaks_used = 0 AND status = $2 AND user_id = $3
-    `
-
-	res, err := s.executor(ctx).ExecContext(ctx, query, sessionID, domain.PomodoroStatusActive, userID)
-	if err != nil {
-		return fmt.Errorf("%s: %w", op, err)
-	}
-
-	affected, err := res.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("%s: %w", op, err)
-	}
-	if affected == 0 {
-		return fmt.Errorf("%s: %w", op, storage.ErrBreakExhausted)
-	}
-
-	return nil
+	return s.withUserTx(ctx, userID, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `WITH interrupted AS (
+			UPDATE pomodoro_sessions SET status='abandoned',completed_at=CURRENT_TIMESTAMP,
+			breaks_used=1,break_started_at=CURRENT_TIMESTAMP,break_ends_at=CURRENT_TIMESTAMP+INTERVAL '5 minutes'
+			WHERE id=$1 AND user_id=$2 AND status='active' AND breaks_used=0
+			AND started_at + duration_minutes * INTERVAL '1 minute' > CURRENT_TIMESTAMP RETURNING task_id
+		) INSERT INTO focus_states(user_id,recovery_ends_at,recovery_task_id,break_kind)
+		SELECT $2,CURRENT_TIMESTAMP+INTERVAL '5 minutes',task_id,'extra_break' FROM interrupted
+		ON CONFLICT(user_id) DO UPDATE SET recovery_ends_at=EXCLUDED.recovery_ends_at,
+		recovery_task_id=EXCLUDED.recovery_task_id,break_kind='extra_break'`, sessionID, userID)
+		if err != nil {
+			return fmt.Errorf("%s: %w", op, err)
+		}
+		affected, err := res.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if affected == 0 {
+			return storage.ErrBreakExhausted
+		}
+		return nil
+	})
 }
 
 func (s *Storage) StopPomodoroSession(ctx context.Context, userID int64, sessionID int64, finalStatus string) error {

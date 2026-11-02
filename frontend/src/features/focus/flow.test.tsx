@@ -12,8 +12,8 @@ import { FocusProvider, FocusPanel, useFocus } from "./Focus";
 import { api, ApiError } from "../../lib/api";
 import { useApp } from "../../app/context";
 import type { Session, FocusSnapshot } from "../../lib/types";
-import { playSecretSound } from "../../lib/sound";
-vi.mock("../../lib/sound", () => ({ playSecretSound: vi.fn() }));
+import { chime, playSecretSound } from "../../lib/sound";
+vi.mock("../../lib/sound", () => ({ playSecretSound: vi.fn(), chime: vi.fn() }));
 vi.mock("../../app/context", () => ({ useApp: vi.fn() }));
 vi.mock("../../lib/api", async (original) => ({
   ...(await original<typeof import("../../lib/api")>()),
@@ -32,8 +32,10 @@ function Probe() {
   );
 }
 function setup(elapsed?: number, failStop = false, count = 0) {
+  let failRead = failStop;
   vi.mocked(api).mockReset();
   vi.mocked(playSecretSound).mockClear();
+  vi.mocked(chime).mockClear();
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-10-14T12:00:00Z"));
   let session: Session | null =
@@ -49,6 +51,14 @@ function setup(elapsed?: number, failStop = false, count = 0) {
         };
   let breakUntil = 0;
   let phase: FocusSnapshot["phase"] = session ? "focus" : "idle";
+  const settle = () => {
+    if (session && phase === "focus" && Date.now() >= Date.parse(session.started_at) + 1500000) {
+      breakUntil = Date.parse(session.started_at) + 1500000 + (count === 3 ? 900000 : 300000);
+      count = (count + 1) % 4;
+      session = null;
+      phase = "recovery_break";
+    }
+  };
   const snapshot = (): FocusSnapshot => ({
     server_now: new Date().toISOString(),
     phase,
@@ -86,7 +96,12 @@ function setup(elapsed?: number, failStop = false, count = 0) {
       }) as unknown as ReturnType<typeof useApp>,
   );
   vi.mocked(api).mockImplementation(async (path, init) => {
-    if (path === "/me/focus") return { focus: snapshot() } as never;
+    if (path === "/me/focus") {
+      if (failRead && session && Date.now() >= Date.parse(session.started_at) + 1500000)
+        throw new ApiError(500, "Не удалось обновить сессию");
+      settle();
+      return { focus: snapshot() } as never;
+    }
     if (path === "/pomodoros/start") {
       session = {
         id: 10,
@@ -97,10 +112,11 @@ function setup(elapsed?: number, failStop = false, count = 0) {
       };
       phase = "focus";
     } else if (path.endsWith("/pause")) {
-      session!.breaks_used = 1;
+      session = null;
       phase = "extra_break";
       breakUntil = Date.now() + 300000;
     } else if (path === "/me/focus/resume") {
+      session = { id: 10, started_at: new Date().toISOString(), duration_minutes: 25, status: "active" };
       phase = "focus";
       breakUntil = 0;
     } else if (path.endsWith("/stop")) {
@@ -138,7 +154,7 @@ function setup(elapsed?: number, failStop = false, count = 0) {
         </MemoryRouter>
       </QueryClientProvider>,
     );
-  return { client, mount };
+  return { client, mount, recover: () => { failRead = false; } };
 }
 describe("server Pomodoro flow", () => {
   it("stays idle after refreshing following task creation", async () => {
@@ -161,7 +177,7 @@ describe("server Pomodoro flow", () => {
     });
     expect(screen.getByTestId("clock")).toHaveTextContent("focus:1500");
   });
-  it("resumes the same session from a server-stored extra break", async () => {
+  it("starts a new 25-minute interval after a server-stored extra break", async () => {
     const { mount } = setup(60);
     mount();
     await act(async () => {
@@ -175,7 +191,7 @@ describe("server Pomodoro flow", () => {
         screen.getByRole("button", { name: "Продолжить работу" }),
       );
     });
-    expect(screen.getByTestId("clock")).toHaveTextContent("focus:1440");
+    expect(screen.getByTestId("clock")).toHaveTextContent("focus:1500");
     expect(
       vi.mocked(api).mock.calls.some(([path]) => path === "/pomodoros/start"),
     ).toBe(false);
@@ -193,6 +209,20 @@ describe("server Pomodoro flow", () => {
     expect(
       screen.getByRole("heading", { name: "Нужна передышка?" }),
     ).toBeVisible();
+  });
+  it("keeps an expired extra break at zero until a new interval is requested", async () => {
+    const { mount } = setup(60);
+    mount();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Перерыв · 5 минут" }));
+    });
+    await act(async () => { await vi.advanceTimersByTimeAsync(301000); });
+    expect(screen.getByTestId("clock")).toHaveTextContent("extra-break:0");
+    expect(vi.mocked(api).mock.calls.some(([path]) => path.endsWith("/stop") || path === "/pomodoros/start")).toBe(false);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Продолжить работу" }));
+    });
+    expect(screen.getByTestId("clock")).toHaveTextContent("focus:1500");
   });
   for (const fail of [false, true])
     it(`plays the secret sound only after a successful interruption (failure: ${fail})`, async () => {
@@ -212,29 +242,34 @@ describe("server Pomodoro flow", () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(1500);
       });
+      await act(async () => { await vi.advanceTimersByTimeAsync(10); });
       expect(screen.getByTestId("clock")).toHaveTextContent(
         `rest:${count === 3 ? 900 : 300}`,
       );
-      expect(api).toHaveBeenCalledWith(
-        "/pomodoros/9/stop",
-        expect.objectContaining({
-          method: "POST",
-          body: JSON.stringify({ action: "completed", finish_task: false }),
-        }),
-      );
+      expect(api).toHaveBeenCalledWith("/me/focus", expect.anything());
+      expect(vi.mocked(api).mock.calls.some(([path]) => path.endsWith("/stop"))).toBe(false);
       expect(playSecretSound).not.toHaveBeenCalled();
+      expect(chime).toHaveBeenCalledTimes(1);
     });
-  it("does not retry failed automatic completion in a loop", async () => {
-    const { mount } = setup(1499, true);
+  it("does not loop on a failed deadline refresh and allows explicit retry", async () => {
+    const { mount, recover } = setup(1499, true);
     mount();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000);
     });
+    await act(async () => { await vi.advanceTimersByTimeAsync(10); });
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Сервер временно не смог выполнить действие",
     );
     expect(
       vi.mocked(api).mock.calls.filter(([path]) => path.endsWith("/stop")),
-    ).toHaveLength(1);
+    ).toHaveLength(0);
+    recover();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Обновить сессию" }));
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(screen.getByTestId("clock")).toHaveTextContent("rest:");
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

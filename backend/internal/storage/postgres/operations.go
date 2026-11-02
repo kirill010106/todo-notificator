@@ -120,7 +120,7 @@ func (s *Storage) ExecuteOperation(ctx context.Context, userID int64, key, route
 		payload["stats"] = after
 		payload["level_up"] = before.Level != nil && after.Level != nil && *after.Level > *before.Level
 		payload["unlocked_achievements"] = unlocked
-		focus, err := s.GetFocusState(txctx, userID)
+		focus, err := s.getFocusState(txctx, userID)
 		if err != nil {
 			return err
 		}

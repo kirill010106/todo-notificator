@@ -12,13 +12,32 @@ import (
 
 func (s *Storage) GetFocusState(ctx context.Context, userID int64) (domain.FocusState, error) {
 	var result domain.FocusState
-	err := s.withReadSnapshot(ctx, userID, func(snapshot context.Context) error {
+	err := s.withUserTx(ctx, userID, func(tx *sql.Tx) error {
+		snapshot := context.WithValue(ctx, transactionKey{}, userTransaction{tx, userID})
+		if err := s.syncFocus(snapshot, userID); err != nil {
+			return err
+		}
 		var err error
 		result, err = s.getFocusState(snapshot, userID)
 		return err
 	})
 	return result, err
 }
+
+// Settle one elapsed interval; absence never starts another working interval.
+func (s *Storage) syncFocus(ctx context.Context, userID int64) error {
+	var id int64
+	err := s.executor(ctx).QueryRowContext(ctx, `SELECT id FROM pomodoro_sessions WHERE user_id=$1 AND status='active'
+		AND started_at + duration_minutes * INTERVAL '1 minute' <= CURRENT_TIMESTAMP`, userID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return s.FinishPomodoroSession(ctx, userID, id, domain.PomodoroStatusCompleted, false)
+}
+
 func (s *Storage) getFocusState(ctx context.Context, userID int64) (domain.FocusState, error) {
 	db := s.executor(ctx)
 	state := domain.FocusState{Phase: "idle", AvailableActions: []string{"start"}}
@@ -26,7 +45,8 @@ func (s *Storage) getFocusState(ctx context.Context, userID int64) (domain.Focus
 		return state, err
 	}
 	var recovery *time.Time
-	err := db.QueryRowContext(ctx, `SELECT completed_in_cycle,recovery_ends_at FROM focus_states WHERE user_id=$1`, userID).Scan(&state.CompletedInCycle, &recovery)
+	var breakKind string
+	err := db.QueryRowContext(ctx, `SELECT completed_in_cycle,recovery_ends_at,break_kind FROM focus_states WHERE user_id=$1`, userID).Scan(&state.CompletedInCycle, &recovery, &breakKind)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return state, err
 	}
@@ -36,7 +56,7 @@ func (s *Storage) getFocusState(ctx context.Context, userID int64) (domain.Focus
 	}
 	if session == nil {
 		if recovery != nil {
-			state.Phase = "recovery_break"
+			state.Phase = breakKind
 			state.PhaseEndsAt = recovery
 			state.AvailableActions = []string{"resume", "finish_rest"}
 		}
@@ -62,18 +82,6 @@ func (s *Storage) getFocusState(ctx context.Context, userID int64) (domain.Focus
 	if session.BreaksUsed == 0 {
 		state.AvailableActions = append(state.AvailableActions, "take_break")
 	}
-	var breakEnd *time.Time
-	if err := db.QueryRowContext(ctx, `SELECT break_ends_at FROM pomodoro_sessions WHERE id=$1 AND user_id=$2`, session.ID, userID).Scan(&breakEnd); err != nil {
-		return state, err
-	}
-	if breakEnd != nil && breakEnd.After(state.ServerNow) {
-		state.Phase = "extra_break"
-		state.PhaseEndsAt = breakEnd
-		state.AvailableActions = []string{"resume"}
-		if state.ServerNow.Before(cancelUntil) {
-			state.AvailableActions = append(state.AvailableActions, "cancel")
-		}
-	}
 	return state, nil
 }
 
@@ -84,11 +92,7 @@ func (s *Storage) ResumeFocus(ctx context.Context, userID int64) error {
 		if err != nil {
 			return err
 		}
-		if focus.Phase == "extra_break" {
-			_, err = tx.ExecContext(ctx, `UPDATE pomodoro_sessions SET break_ends_at=CURRENT_TIMESTAMP WHERE id=$1 AND user_id=$2`, focus.Session.ID, userID)
-			return err
-		}
-		if focus.Phase != "recovery_break" {
+		if focus.Phase != "recovery_break" && focus.Phase != "extra_break" {
 			return &domain.ContractError{Code: "FOCUS_NOT_ON_BREAK", Message: "Нет перерыва для продолжения", Status: 409}
 		}
 		var taskID *int64
@@ -111,21 +115,29 @@ func (s *Storage) ResumeFocus(ctx context.Context, userID int64) error {
 }
 func (s *Storage) FinishFocusRest(ctx context.Context, userID int64) error {
 	return s.withUserTx(ctx, userID, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `UPDATE focus_states SET recovery_ends_at=NULL,recovery_task_id=NULL WHERE user_id=$1`, userID)
+		txctx := context.WithValue(ctx, transactionKey{}, userTransaction{tx, userID})
+		focus, err := s.GetFocusState(txctx, userID)
+		if err != nil {
+			return err
+		}
+		if focus.Phase != "recovery_break" && focus.Phase != "extra_break" {
+			return &domain.ContractError{Code: "FOCUS_NOT_ON_BREAK", Message: "Нет перерыва для завершения", Status: 409}
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE focus_states SET recovery_ends_at=NULL,recovery_task_id=NULL WHERE user_id=$1`, userID)
 		return err
 	})
 }
-func (s *Storage) updateFocusAfterFinish(ctx context.Context, tx *sql.Tx, userID int64, taskID *int64, action string, eligible bool) error {
+func (s *Storage) updateFocusAfterFinish(ctx context.Context, tx *sql.Tx, userID int64, taskID *int64, action string, eligible bool, endedAt time.Time) error {
 	if action != domain.PomodoroStatusCompleted || !eligible {
 		_, err := tx.ExecContext(ctx, `UPDATE focus_states SET recovery_ends_at=NULL,recovery_task_id=NULL WHERE user_id=$1`, userID)
 		return err
 	}
-	_, err := tx.ExecContext(ctx, `INSERT INTO focus_states(user_id,completed_in_cycle,recovery_ends_at,recovery_task_id)
-        VALUES($1,1,CURRENT_TIMESTAMP+INTERVAL '5 minutes',$2)
+	_, err := tx.ExecContext(ctx, `INSERT INTO focus_states(user_id,completed_in_cycle,recovery_ends_at,recovery_task_id,break_kind)
+        VALUES($1,1,$3::timestamptz+INTERVAL '5 minutes',$2,'recovery_break')
         ON CONFLICT(user_id) DO UPDATE SET
         completed_in_cycle=(focus_states.completed_in_cycle+1)%4,
-        recovery_ends_at=CURRENT_TIMESTAMP+CASE WHEN focus_states.completed_in_cycle=3 THEN INTERVAL '15 minutes' ELSE INTERVAL '5 minutes' END,
-        recovery_task_id=$2`, userID, taskID)
+        recovery_ends_at=$3::timestamptz+CASE WHEN focus_states.completed_in_cycle=3 THEN INTERVAL '15 minutes' ELSE INTERVAL '5 minutes' END,
+        recovery_task_id=$2,break_kind='recovery_break'`, userID, taskID, endedAt)
 	return err
 }
 
