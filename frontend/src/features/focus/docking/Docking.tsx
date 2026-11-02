@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Crosshair, Orbit, Pause, RotateCcw, ArrowLeft } from "lucide-react";
 import { Button } from "../../../components/ui";
 import { useFocus } from "../FocusProvider";
-import { advance, canCapture, createFlight, PHYSICS, ROUTES, speed } from "./physics";
+import { advance, brakingPoint, canCapture, createFlight, PHYSICS, ROUTES, speed } from "./physics";
 import s from "./Docking.module.css";
 
 const controls: Record<string, [number, number]> = {
@@ -153,6 +153,8 @@ export function DockingGame({ onClose }: { onClose: () => void }) {
     setStatus("ready");
   }
   const velocity = speed(flight);
+  const stopPoint = brakingPoint(flight);
+  const stopDistance = velocity * velocity / (2 * PHYSICS.acceleration);
   const guidance = velocity > PHYSICS.dockSpeed ? "Снизь скорость" : canCapture(flight, route)
     ? "Удерживай положение" : "Скорость подходит";
   const input = [...keys.current].map(key => controls[key]).filter(Boolean);
@@ -214,6 +216,10 @@ export function DockingGame({ onClose }: { onClose: () => void }) {
             <circle r="37" fill="none" stroke="#a8f5dc" strokeWidth="3" strokeDasharray={`${Math.min(1, flight.capture / PHYSICS.captureSeconds) * 232} 232`} transform="rotate(-90)" />
             <text y="-62" textAnchor="middle" className={s.svgLabel}>УЗЕЛ 07</text>
           </g>
+          {status === "running" && velocity > 5 && <g stroke="#f5d887" opacity=".65" fill="none">
+            <line x1={flight.x} y1={flight.y} x2={stopPoint.x} y2={stopPoint.y} strokeDasharray="4 5" />
+            <circle cx={stopPoint.x} cy={stopPoint.y} r="7" />
+          </g>}
           <g className={success ? s.locked : undefined} transform={`translate(${success ? route.dock.x : flight.x} ${success ? route.dock.y : flight.y})`}>
             {velocity > 2 && !success && <line className={s.trail} x2={-flight.vx * .35} y2={-flight.vy * .35} stroke="#83c7d7" strokeWidth="2" opacity=".25" />}
             {velocity > 1 && !success && <line x2={flight.vx * .55} y2={flight.vy * .55} stroke="#f5d887" strokeWidth="1.5" markerEnd="url(#velocity-tip)" />}
@@ -251,7 +257,8 @@ export function DockingGame({ onClose }: { onClose: () => void }) {
       </div>
       <div className={s.footer}>
         <div><strong role="status">{ended ? "Игра недоступна: перерыв завершён или изменился" : status === "running" ? guidance : success ? "Аппарат закреплён" : instruction || route.description}</strong>
-          <p><kbd>↑ ↓ ← →</kbd> / <kbd>W A S D</kbd> — тяга. Обратная тяга — торможение. <kbd>Esc</kbd> — пауза.</p></div>
+          <p><kbd>↑ ↓ ← →</kbd> / <kbd>W A S D</kbd> — тяга. Обратная тяга — торможение. <kbd>Esc</kbd> — пауза.</p>
+          <p>Тормозной путь: {stopDistance.toFixed(0)} ед. Пунктир — остановка при полной обратной тяге без столкновений.</p></div>
         {!ended && <div className={s.actions}>
           {status === "running" && <Button quiet onClick={() => pause("Манёвр на паузе.")}><Pause size={16} /> Пауза</Button>}
           <Button quiet disabled={checking} onClick={() => reset()}><RotateCcw size={16} /> Начать заново</Button>

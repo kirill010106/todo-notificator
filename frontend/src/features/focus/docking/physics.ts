@@ -38,6 +38,10 @@ export const createFlight = (route: Route): Flight => ({
   docked: false, contacts: [], remainder: 0,
 });
 export const speed = (s: Flight) => Math.hypot(s.vx, s.vy);
+export function brakingPoint(s: Flight) {
+  const factor = speed(s) / (2 * PHYSICS.acceleration);
+  return { x: s.x + s.vx * factor, y: s.y + s.vy * factor };
+}
 export const canCapture = (s: Flight, route: Route) =>
   Math.hypot(s.x - route.dock.x, s.y - route.dock.y) <= PHYSICS.captureRadius - PHYSICS.radius + 1e-9 &&
   speed(s) <= PHYSICS.dockSpeed + 1e-9;
