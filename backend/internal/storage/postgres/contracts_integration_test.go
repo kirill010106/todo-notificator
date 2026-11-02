@@ -597,12 +597,13 @@ func TestFrontendContracts(t *testing.T) {
 		paused, err := other.GetFocusState(ctx, user)
 		require.NoError(t, err)
 		require.Equal(t, "extra_break", paused.Phase)
-		require.Equal(t, session.ID, paused.Session.ID)
+		require.Nil(t, paused.Session)
 		require.NoError(t, other.ResumeFocus(ctx, user))
 		resumed, err := s.GetFocusState(ctx, user)
 		require.NoError(t, err)
 		require.Equal(t, "focus", resumed.Phase)
-		require.Equal(t, session.ID, resumed.Session.ID)
+		require.NotEqual(t, session.ID, resumed.Session.ID)
+		session = resumed.Session
 		for i := 0; i < 4; i++ {
 			_, err = s.DB.ExecContext(ctx, `UPDATE pomodoro_sessions SET started_at=CURRENT_TIMESTAMP-INTERVAL '25 minutes' WHERE id=$1`, session.ID)
 			require.NoError(t, err)

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/kirill010106/todo-notificator/internal/domain"
 	"github.com/kirill010106/todo-notificator/internal/storage"
@@ -194,8 +195,12 @@ func (s *Storage) FinishPomodoroSession(ctx context.Context, userID, sessionID i
 		}
 		var status string
 		var eligible bool
-		if err := tx.QueryRowContext(ctx, `SELECT task_id, status, COALESCE(started_at <= CURRENT_TIMESTAMP - INTERVAL '24 minutes', false) FROM pomodoro_sessions WHERE id = $1 AND user_id = $2 FOR UPDATE`, sessionID, userID).
-			Scan(&taskID, &status, &eligible); err != nil {
+		var endedAt time.Time
+		if err := tx.QueryRowContext(ctx, `SELECT task_id, status,
+			COALESCE(started_at + duration_minutes * INTERVAL '1 minute' <= CURRENT_TIMESTAMP, false),
+			LEAST(CURRENT_TIMESTAMP, started_at + duration_minutes * INTERVAL '1 minute')
+			FROM pomodoro_sessions WHERE id = $1 AND user_id = $2 FOR UPDATE`, sessionID, userID).
+			Scan(&taskID, &status, &eligible, &endedAt); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				return storage.ErrSessionNotFound
 			}
@@ -207,7 +212,12 @@ func (s *Storage) FinishPomodoroSession(ctx context.Context, userID, sessionID i
 		if taskID != nil && task.ID != *taskID {
 			return storage.ErrTaskNotFound
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE pomodoro_sessions SET status = $1, completed_at = CURRENT_TIMESTAMP WHERE id = $2 AND user_id = $3`, action, sessionID, userID); err != nil {
+		completeTask := finishTask && action == domain.PomodoroStatusCompleted
+		action = domain.PomodoroStatusAbandoned
+		if eligible {
+			action = domain.PomodoroStatusCompleted
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE pomodoro_sessions SET status = $1, completed_at = LEAST(CURRENT_TIMESTAMP, started_at + duration_minutes * INTERVAL '1 minute') WHERE id = $2 AND user_id = $3`, action, sessionID, userID); err != nil {
 			return err
 		}
 		delta := domain.StatsDelta{}
@@ -223,7 +233,7 @@ func (s *Storage) FinishPomodoroSession(ctx context.Context, userID, sessionID i
 		}
 		if taskID != nil {
 			update := domain.TaskUpdate{IncrementPomodorosTaken: action == domain.PomodoroStatusCompleted && eligible}
-			if finishTask && action == domain.PomodoroStatusCompleted {
+			if completeTask {
 				newStatus := domain.TaskStatusDone
 				if task.Status != domain.TaskStatusDone && !task.RewardClaimed {
 					update.RewardClaimed = true
@@ -244,21 +254,19 @@ func (s *Storage) FinishPomodoroSession(ctx context.Context, userID, sessionID i
 				return err
 			}
 		}
-		if err := s.updateFocusAfterFinish(ctx, tx, userID, taskID, action, eligible); err != nil {
+		if err := s.updateFocusAfterFinish(ctx, tx, userID, taskID, action, eligible, endedAt); err != nil {
 			return err
 		}
 		if outcome := actionOutcome(ctx); outcome != nil {
 			outcome.Result.PomodoroCounted = action == domain.PomodoroStatusCompleted && eligible
-			outcome.Result.TaskCompleted = finishTask && taskID != nil && action == domain.PomodoroStatusCompleted
-			if taskID != nil && finishTask && action == domain.PomodoroStatusCompleted {
+			outcome.Result.TaskCompleted = completeTask && taskID != nil
+			if taskID != nil && completeTask {
 				outcome.Result.ChangedTaskIDs = append(outcome.Result.ChangedTaskIDs, *taskID)
 			}
-			if action == domain.PomodoroStatusCompleted {
-				if eligible {
-					outcome.Rewards.PomodoroXP = focusXP
-				}
-				outcome.Rewards.TaskXP = delta.PointsDelta - outcome.Rewards.PomodoroXP
+			if eligible {
+				outcome.Rewards.PomodoroXP = focusXP
 			}
+			outcome.Rewards.TaskXP = delta.PointsDelta - outcome.Rewards.PomodoroXP
 		}
 		_, err := checkAndUnlockAchievementsTx(ctx, tx, userID)
 		return err

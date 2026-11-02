@@ -73,6 +73,25 @@ func New(log *slog.Logger, provider DataProvider) http.HandlerFunc {
 			return
 		}
 
+		var focus *domain.FocusState
+		zone := "UTC"
+		if extended, ok := provider.(interface {
+			GetFocusState(context.Context, int64) (domain.FocusState, error)
+			GetTimezone(context.Context, int64) (string, error)
+		}); ok {
+			value, err := extended.GetFocusState(ctx, userID)
+			if err != nil {
+				apiresponse.Write(w, r, apiresponse.Problem{Status: 500, Code: apiresponse.InternalError, Message: "failed to load focus state"}, apiresponse.Compatibility{})
+				return
+			}
+			focus = &value
+			zone, err = extended.GetTimezone(ctx, userID)
+			if err != nil {
+				apiresponse.Write(w, r, apiresponse.Problem{Status: 500, Code: apiresponse.InternalError, Message: "failed to load timezone"}, apiresponse.Compatibility{})
+				return
+			}
+		}
+
 		categories, err := provider.GetCategories(ctx, userID)
 		if err != nil {
 			log.Warn("failed to get categories, returning empty list", sl.Err(err))
@@ -100,24 +119,6 @@ func New(log *slog.Logger, provider DataProvider) http.HandlerFunc {
 		}
 
 		activePomodoro, _ := provider.GetActivePomodoroSession(ctx, userID)
-		var focus *domain.FocusState
-		zone := "UTC"
-		if extended, ok := provider.(interface {
-			GetFocusState(context.Context, int64) (domain.FocusState, error)
-			GetTimezone(context.Context, int64) (string, error)
-		}); ok {
-			value, err := extended.GetFocusState(ctx, userID)
-			if err != nil {
-				apiresponse.Write(w, r, apiresponse.Problem{Status: 500, Code: apiresponse.InternalError, Message: "failed to load focus state"}, apiresponse.Compatibility{})
-				return
-			}
-			focus = &value
-			zone, err = extended.GetTimezone(ctx, userID)
-			if err != nil {
-				apiresponse.Write(w, r, apiresponse.Problem{Status: 500, Code: apiresponse.InternalError, Message: "failed to load timezone"}, apiresponse.Compatibility{})
-				return
-			}
-		}
 
 		catCount, _ := provider.CountCategories(ctx, userID)
 		remCount, _ := provider.CountActiveReminders(ctx, userID)

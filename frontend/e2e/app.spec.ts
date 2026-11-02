@@ -247,7 +247,7 @@ test("idle focus after creating a task has no missing-session error", async ({
     page.getByText("session not found", { exact: false }),
   ).not.toBeVisible();
 });
-test("extra break survives reload and resumes the same session", async ({
+test("extra break survives reload and starts a fresh interval", async ({
   page,
 }) => {
   await fixture(page, true);
@@ -271,7 +271,7 @@ test("extra break survives reload and resumes the same session", async ({
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Перерыв · 5 минут", exact: true }),
-  ).not.toBeVisible();
+  ).toBeVisible();
   expect(starts).toBe(0);
 });
 for (const count of [0, 3])
@@ -279,14 +279,10 @@ for (const count of [0, 3])
     page,
   }) => {
     await fixture(page, true, 1498, count);
-    const completed = page.waitForRequest((request) =>
-      request.url().endsWith("/pomodoros/9/stop"),
-    );
+    const completed = page.waitForResponse(async response => response.url().endsWith("/me/focus") &&
+      (await response.json()).focus?.phase === "recovery_break");
     await page.goto("/app/focus");
-    expect((await completed).postDataJSON()).toEqual({
-      action: "completed",
-      finish_task: false,
-    });
+    await completed;
     await expect(
       page.getByRole("button", { name: "Продолжить работу", exact: true }),
     ).toBeVisible();

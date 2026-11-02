@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Play, Square, Coffee, Check, ArrowUpRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useApp } from "../../app/context";
@@ -24,6 +24,7 @@ export function FocusPanel({ full = false }: { full?: boolean }) {
     ...(focus.selectedTask ? [focus.selectedTask] : []),
     ...(data.tasks || []),
   ].find((task) => task.id === focus.session?.task_id)?.title;
+  useEffect(() => { setDialog(null); }, [focus.session?.id]);
   const finish = async (done: boolean) => {
     if (await focus.stop(done ? "completed" : "abandoned", done))
       setDialog(null);
@@ -55,7 +56,7 @@ export function FocusPanel({ full = false }: { full?: boolean }) {
         <p className={u.description}>
           {focus.phase === "rest"
             ? "Перерыв после завершённой сессии"
-            : onBreak ? "Рабочий таймер продолжает идти" : "Можно работать с задачей или без неё"}
+            : onBreak ? "Интервал прерван. Следующий начнётся с 25 минут" : "Можно работать с задачей или без неё"}
         </p>
       )}
       {focus.session && !onBreak && (
@@ -93,7 +94,7 @@ export function FocusPanel({ full = false }: { full?: boolean }) {
             <Play size={16} />
             Продолжить работу
           </Button>
-          {focus.phase === "rest" && (
+          {onBreak && (
             <Button quiet disabled={focus.busy} onClick={focus.finishRest}>
               Закончить отдых
             </Button>
@@ -111,13 +112,7 @@ export function FocusPanel({ full = false }: { full?: boolean }) {
             onClick={() => {
               if (focus.session?.task_id) setDialog("result");
               else {
-                const eligibleMinutes = (focus.session?.duration_minutes || 25) - 24;
-                void focus.stop(
-                  focus.seconds <= Math.max(0, eligibleMinutes * 60)
-                    ? "completed"
-                    : "abandoned",
-                  false,
-                );
+                void focus.stop("completed", false);
               }
             }}
           >
@@ -138,11 +133,11 @@ export function FocusPanel({ full = false }: { full?: boolean }) {
       )}
       {focus.phase !== "idle" && <p className={u.note}>
         {focus.phase === "extra-break"
-          ? "Дополнительный перерыв доступен один раз за сессию. Можно вернуться к работе раньше."
+          ? "Интервал закрыт без награды за Pomodoro. После перерыва начнётся новый интервал."
           : focus.phase === "rest"
             ? "После отдыха можно начать следующую сессию. Если готов вернуться сейчас, нажми «Продолжить работу»."
             : focus.session
-              ? "Таймер продолжит работать при переходе на другой экран. Один дополнительный перерыв на 5 минут не останавливает рабочее время."
+              ? "Таймер продолжит работать при переходе на другой экран. Перерыв закроет текущий интервал без награды за Pomodoro."
               : "25 минут. Перед запуском можно выбрать задачу или начать без неё."}
       </p>}
       <Sheet
@@ -155,7 +150,7 @@ export function FocusPanel({ full = false }: { full?: boolean }) {
         }
         description={
           dialog === "interrupt"
-            ? "Можно взять один перерыв на 5 минут и вернуться к той же сессии."
+            ? "Можно отдохнуть 5 минут. После перерыва начнётся новый интервал на 25 минут."
             : "Если всё готово — отметь задачу выполненной. Иначе продолжи фокус или сделай паузу."
         }
         wide

@@ -4,14 +4,18 @@ import type { FocusSnapshot } from "../src/lib/types";
 
 async function breakPage(page: Page, recovery = false) {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await fixture(page, true, recovery ? 1440 : 60);
+  await fixture(page, true, recovery ? 1498 : 60);
   await page.goto("/app/focus");
-  const command = page.waitForResponse(response => response.url().endsWith(recovery ? "/stop" : "/pause"));
+  let snapshot: FocusSnapshot;
   if (recovery) {
-    await page.getByRole("button", { name: "Закончить", exact: true }).click();
-    await page.getByRole("button", { name: "Завершить фокус, оставить задачу в работе" }).click();
-  } else await page.getByRole("button", { name: "Перерыв · 5 минут", exact: true }).click();
-  const snapshot: FocusSnapshot = (await (await command).json()).focus;
+    const response = await page.waitForResponse(async response => response.url().endsWith("/me/focus") &&
+      (await response.json()).focus?.phase === "recovery_break");
+    snapshot = (await response.json()).focus;
+  } else {
+    const command = page.waitForResponse(response => response.url().endsWith("/pause"));
+    await page.getByRole("button", { name: "Перерыв · 5 минут", exact: true }).click();
+    snapshot = (await (await command).json()).focus;
+  }
   await expect(page.getByRole("button", { name: "Выполнить стыковку" })).toBeEnabled();
   return snapshot;
 }
@@ -72,8 +76,9 @@ for (const recovery of [false, true]) {
 
 test("completes an actual keyboard flight, shows one result and can choose another route", async ({ page }) => {
   await breakPage(page);
-  await page.clock.install();
-  await page.clock.pauseAt(new Date());
+  const clockStart = new Date();
+  await page.clock.install({ time: clockStart });
+  await page.clock.pauseAt(new Date(clockStart.getTime() + 1000));
   await startGame(page);
   await page.keyboard.down("ArrowRight");
   await page.clock.runFor(1760);
