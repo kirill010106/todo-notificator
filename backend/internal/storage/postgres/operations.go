@@ -10,6 +10,7 @@ import (
 	"errors"
 	"github.com/google/uuid"
 	"github.com/kirill010106/todo-notificator/internal/domain"
+	"strings"
 )
 
 type transactionKey struct{}
@@ -45,6 +46,12 @@ func (s *Storage) withReadSnapshot(ctx context.Context, userID int64, read func(
 }
 
 func (s *Storage) ExecuteOperation(ctx context.Context, userID int64, key, route string, body []byte, invoke func(context.Context) domain.OperationResponse) (domain.OperationResponse, error) {
+	// Expired sessions are reconciled even if the following command is rejected.
+	if strings.HasPrefix(route, "POST /api/v1/pomodoros/") || strings.HasPrefix(route, "POST /api/v1/me/focus/") {
+		if err := s.ExpireFocus(ctx, userID); err != nil {
+			return domain.OperationResponse{}, err
+		}
+	}
 	var response domain.OperationResponse
 	var callbacks []func()
 	var decoded any

@@ -18,15 +18,21 @@ func AfterCommit(ctx context.Context, callback func()) {
 	}
 }
 
+type FocusInterruption struct {
+	SessionID int64  `json:"session_id"`
+	Reason    string `json:"reason"`
+}
+
 type FocusState struct {
-	CancelUntil          *time.Time       `json:"cancel_until"`
-	ServerNow            time.Time        `json:"server_now"`
-	Phase                string           `json:"phase"`
-	Session              *PomodoroSession `json:"session"`
-	PhaseEndsAt          *time.Time       `json:"phase_ends_at"`
-	RemainingWorkSeconds int              `json:"remaining_work_seconds"`
-	CompletedInCycle     int              `json:"completed_in_cycle"`
-	AvailableActions     []string         `json:"available_actions"`
+	LastInterruption     *FocusInterruption `json:"last_interruption,omitempty"`
+	CancelUntil          *time.Time         `json:"cancel_until"`
+	ServerNow            time.Time          `json:"server_now"`
+	Phase                string             `json:"phase"`
+	Session              *PomodoroSession   `json:"session"`
+	PhaseEndsAt          *time.Time         `json:"phase_ends_at"`
+	RemainingWorkSeconds int                `json:"remaining_work_seconds"`
+	CompletedInCycle     int                `json:"completed_in_cycle"`
+	AvailableActions     []string           `json:"available_actions"`
 }
 
 type ActionResult struct {

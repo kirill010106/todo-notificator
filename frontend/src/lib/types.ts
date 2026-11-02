@@ -83,6 +83,7 @@ export interface Bootstrap extends TaskPage {
   active_pomodoro?: Session | null;
 }
 export interface FocusSnapshot {
+  last_interruption?: { session_id: number; reason: "logout" | "connection_lost" };
   cancel_until?: string | null;
   server_now: string;
   phase: "idle" | "focus" | "extra_break" | "recovery_break";

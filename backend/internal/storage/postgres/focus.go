@@ -26,6 +26,9 @@ func (s *Storage) GetFocusState(ctx context.Context, userID int64) (domain.Focus
 
 // Settle one elapsed interval; absence never starts another working interval.
 func (s *Storage) syncFocus(ctx context.Context, userID int64) error {
+	if err := expireFocusTx(ctx, s.executor(ctx), userID); err != nil {
+		return err
+	}
 	var id int64
 	err := s.executor(ctx).QueryRowContext(ctx, `SELECT id FROM pomodoro_sessions WHERE user_id=$1 AND status='active'
 		AND started_at + duration_minutes * INTERVAL '1 minute' <= CURRENT_TIMESTAMP`, userID).Scan(&id)
@@ -44,9 +47,18 @@ func (s *Storage) getFocusState(ctx context.Context, userID int64) (domain.Focus
 	if err := db.QueryRowContext(ctx, `SELECT CURRENT_TIMESTAMP`).Scan(&state.ServerNow); err != nil {
 		return state, err
 	}
+	var interruption domain.FocusInterruption
+	err := db.QueryRowContext(ctx, `SELECT id,COALESCE(interruption_reason,'connection_lost') FROM pomodoro_sessions
+  WHERE user_id=$1 AND (interruption_reason IS NOT NULL OR (status='active' AND presence_expires_at<=clock_timestamp() AND presence_expires_at<started_at+duration_minutes*INTERVAL '1 minute')) ORDER BY id DESC LIMIT 1`, userID).Scan(&interruption.SessionID, &interruption.Reason)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return state, err
+	}
+	if err == nil {
+		state.LastInterruption = &interruption
+	}
 	var recovery *time.Time
 	var breakKind string
-	err := db.QueryRowContext(ctx, `SELECT completed_in_cycle,recovery_ends_at,break_kind FROM focus_states WHERE user_id=$1`, userID).Scan(&state.CompletedInCycle, &recovery, &breakKind)
+	err = db.QueryRowContext(ctx, `SELECT completed_in_cycle,recovery_ends_at,break_kind FROM focus_states WHERE user_id=$1`, userID).Scan(&state.CompletedInCycle, &recovery, &breakKind)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return state, err
 	}

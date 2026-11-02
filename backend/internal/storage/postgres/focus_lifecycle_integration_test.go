@@ -79,7 +79,7 @@ func TestFocusLifecycle(t *testing.T) {
 		require.NoError(t, s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM reward_ledger WHERE user_id=$1`, u).Scan(&entries))
 		require.Zero(t, entries)
 	})
-	t.Run("offline completion uses planned boundaries and awards once across clients", func(t *testing.T) {
+	t.Run("completion uses planned boundaries and awards once across clients", func(t *testing.T) {
 		u := user()
 		session, err := s.StartPomodoroSession(ctx, u, nil)
 		require.NoError(t, err)
@@ -108,6 +108,48 @@ func TestFocusLifecycle(t *testing.T) {
 		require.NoError(t, s.ResumeFocus(ctx, u))
 		assertReward(t, u, 20, 60, 1)
 	})
+	t.Run("presence deadline and planned completion reconcile in either request order", func(t *testing.T) {
+		for _, connectedUntilEnd := range []bool{false, true} {
+			for _, presenceFirst := range []bool{false, true} {
+				t.Run(fmt.Sprintf("connected_until_end=%t/presence_first=%t", connectedUntilEnd, presenceFirst), func(t *testing.T) {
+					u := user()
+					session, err := s.StartPomodoroSession(ctx, u, nil)
+					require.NoError(t, err)
+					// Both deadlines are historical; only their order determines the reward.
+					gap := "-1 second"
+					if connectedUntilEnd {
+						gap = "1 second"
+					}
+					_, err = s.DB.ExecContext(ctx, `UPDATE pomodoro_sessions SET started_at=CURRENT_TIMESTAMP-INTERVAL '1 hour',
+						presence_expires_at=CURRENT_TIMESTAMP-INTERVAL '35 minutes'+$2::interval WHERE id=$1`, session.ID, gap)
+					require.NoError(t, err)
+					if presenceFirst {
+						require.NoError(t, s.ConfirmFocusPresence(ctx, u, session.ID, 0))
+					} else {
+						_, err = s.GetFocusState(ctx, u)
+						require.NoError(t, err)
+					}
+					require.NoError(t, s.ExpireFocus(ctx, u))
+					state, err := s.GetFocusState(ctx, u)
+					require.NoError(t, err)
+					require.NoError(t, s.ConfirmFocusPresence(ctx, u, session.ID, 0))
+					require.Error(t, s.FinishPomodoroSession(ctx, u, session.ID, "completed", false))
+					if connectedUntilEnd {
+						require.Equal(t, "recovery_break", state.Phase)
+						require.Nil(t, state.LastInterruption)
+						assertReward(t, u, 20, 60, 1)
+					} else {
+						require.Equal(t, "idle", state.Phase)
+						require.Equal(t, "connection_lost", state.LastInterruption.Reason)
+						var entries int
+						require.NoError(t, s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM reward_ledger WHERE user_id=$1`, u).Scan(&entries))
+						require.Zero(t, entries)
+					}
+				})
+			}
+		}
+	})
+
 	t.Run("full interval alone increments cycle and fourth rest is long", func(t *testing.T) {
 		u := user()
 		for i := 1; i <= 4; i++ {

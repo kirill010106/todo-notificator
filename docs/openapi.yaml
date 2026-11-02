@@ -731,6 +731,13 @@ components:
     FocusState:
       type: object
       properties:
+        last_interruption:
+          type: object
+          description: "Последняя сессия, прерванная выходом или истечением присутствия; отсутствует, если таких сессий нет. Не является новым начислением/списанием."
+          required: [session_id, reason]
+          properties:
+            session_id: {type: integer, format: int64}
+            reason: {type: string, enum: [logout, connection_lost]}
         server_now:
           type: string
           format: date-time
@@ -1353,6 +1360,7 @@ paths:
       tags:
         - Auth
       summary: "Выход из системы"
+      description: "Атомарно прерывает активную Pomodoro аккаунта без награды и отзывает переданный refresh-токен (или все токены при all_devices=true). Задача, XP, монеты и серия сохраняются. Токен должен принадлежать текущему пользователю; уже отозванный или чужой токен возвращает 204 без изменения фокуса, поэтому повтор не прерывает более новую сессию."
       requestBody:
         required: true
         content:
@@ -2011,7 +2019,7 @@ paths:
                 finish_task:
                   type: boolean
                   default: false
-                  description: "Завершить связанную задачу (completed) или сжечь ее (abandoned). Для свободной сессии игнорируется."
+                  description: "Завершить связанную задачу при completed. При abandoned задача сохраняется, finish_task игнорируется. Для свободной сессии игнорируется."
       responses:
         "200":
           description: "Сессия завершена"
@@ -2047,7 +2055,7 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "429":
           $ref: "#/components/responses/RateLimited"
-      description: "Останавливает свою активную сессию. Результат определяется временем БД: до полного интервала сессия abandoned без награды, после — completed с 20 XP и 10 монетами независимо от action. completed_at и восстановительный отдых привязаны к плановому окончанию. action=completed вместе с finish_task=true отдельно завершает задачу: первое завершение даёт 10 XP и 5 монет даже при короткой сессии. Накопленные XP и серия не уменьшаются. Изменения атомарны. Повтор с прежним Idempotency-Key возвращает сохранённый ответ; иначе терминальная сессия даёт 404."
+      description: "Останавливает свою активную сессию. Результат определяется временем БД: до полного интервала сессия abandoned без награды, после — completed с 20 XP и 10 монетами независимо от action, если подтверждение присутствия действовало до конца интервала. Если связь истекла раньше планового окончания, сессия прерывается без награды; поздний stop получает 404. completed_at и восстановительный отдых привязаны к плановому окончанию. action=completed вместе с finish_task=true отдельно завершает задачу: первое завершение даёт 10 XP и 5 монет даже при короткой сессии. Накопленные XP и серия не уменьшаются. Изменения атомарны. Повтор с прежним Idempotency-Key возвращает сохранённый ответ; иначе терминальная сессия даёт 404."
   /verify/resend:
     post:
       tags:
@@ -2788,6 +2796,40 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /me/focus/presence:
+    post:
+      tags: [Pomodoros]
+      summary: "Подтвердить присутствие и сверить прерванную сессию"
+      description: "Клиент отправляет каждые 15 секунд при активной сессии и при открытии приложения. Срок присутствия — 60 секунд по времени БД. Продлевается только указанная собственная активная непросроченная сессия; другие вкладки могут продлевать тот же ID. Просроченные сессии переходят в abandoned без награды, повтор не возобновляет их. abandon_session_id позволяет применить сохранённое намерение выхода после потери запроса только к указанной ещё активной собственной сессии; неизвестные, чужие и терминальные ID игнорируются. XP, монеты, серия и задача сохраняются. После сверки возвращается актуальный FocusResponse. При потере ответа запрос можно повторить с теми же ID; Idempotency-Key не требуется."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                session_id: {type: integer, format: int64, minimum: 0, default: 0, description: "ID продлеваемой сессии; 0 — только сверка"}
+                abandon_session_id: {type: integer, format: int64, minimum: 0, default: 0, description: "ID сессии из сохранённого намерения выхода; 0 — отсутствует"}
+      responses:
+        "200":
+          description: "Состояние сверено"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FocusResponse"}
+        "400":
+          description: "Некорректный запрос"
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorResponse"}
+        "401":
+          description: "Требуется авторизация"
+        "500":
+          description: "Ошибка сверки состояния"
         "429":
           $ref: "#/components/responses/RateLimited"
   /me/focus/resume:

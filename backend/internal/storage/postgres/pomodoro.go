@@ -54,7 +54,7 @@ func (s *Storage) GetActivePomodoroSession(ctx context.Context, userID int64) (*
 	query := `
         SELECT id, user_id, task_id, status, started_at, duration_minutes, breaks_used, created_at
         FROM pomodoro_sessions 
-        WHERE user_id = $1 AND status = $2
+        WHERE user_id = $1 AND status = $2 AND (presence_expires_at > clock_timestamp() OR presence_expires_at >= started_at + duration_minutes * INTERVAL '1 minute')
     `
 
 	session := &domain.PomodoroSession{}
@@ -86,7 +86,8 @@ func (s *Storage) AddPomodoroBreak(ctx context.Context, userID int64, sessionID 
 			UPDATE pomodoro_sessions SET status='abandoned',completed_at=CURRENT_TIMESTAMP,
 			breaks_used=1,break_started_at=CURRENT_TIMESTAMP,break_ends_at=CURRENT_TIMESTAMP+INTERVAL '5 minutes'
 			WHERE id=$1 AND user_id=$2 AND status='active' AND breaks_used=0
-			AND started_at + duration_minutes * INTERVAL '1 minute' > CURRENT_TIMESTAMP RETURNING task_id
+			AND started_at + duration_minutes * INTERVAL '1 minute' > CURRENT_TIMESTAMP
+			AND presence_expires_at > clock_timestamp() RETURNING task_id
 		) INSERT INTO focus_states(user_id,recovery_ends_at,recovery_task_id,break_kind)
 		SELECT $2,CURRENT_TIMESTAMP+INTERVAL '5 minutes',task_id,'extra_break' FROM interrupted
 		ON CONFLICT(user_id) DO UPDATE SET recovery_ends_at=EXCLUDED.recovery_ends_at,

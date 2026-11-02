@@ -157,6 +157,7 @@ func New(cfg Config) *chi.Mux {
 			r.Use(ratelimit.User(100))
 			extended := contractHandlers.Handler{Store: cfg.Storage}
 			r.Get("/me/focus", extended.Focus)
+			r.Post("/me/focus/presence", extended.Presence)
 			r.Get("/me/shop", extended.Shop)
 			r.Post("/me/shop/actions", contractsMiddleware.Operation(cfg.Storage, extended.ShopAction))
 			r.Post("/pomodoros/{id}/cancel", contractsMiddleware.Operation(cfg.Storage, extended.Cancel))

@@ -23,6 +23,7 @@ func TestStartPomodoroSession_Success(t *testing.T) {
 	taskID := int64(10)
 
 	expectUserTransaction(mock, userID)
+	mock.ExpectExec("UPDATE pomodoro_sessions SET status='abandoned'").WithArgs(userID).WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectQuery("SELECT id FROM pomodoro_sessions WHERE user_id").WithArgs(userID).
 		WillReturnError(sql.ErrNoRows)
 	mock.ExpectQuery("SELECT id, status, reward_claimed FROM tasks").WithArgs(userID, taskID).
@@ -69,6 +70,7 @@ func TestStartPomodoroSession_AlreadyActive(t *testing.T) {
 	userID := int64(42)
 
 	expectUserTransaction(mock, userID)
+	mock.ExpectExec("UPDATE pomodoro_sessions SET status='abandoned'").WithArgs(userID).WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectQuery("SELECT id FROM pomodoro_sessions WHERE user_id").WithArgs(userID).
 		WillReturnError(sql.ErrNoRows)
 	mock.ExpectQuery(regexp.QuoteMeta(`SELECT id from pomodoro_sessions WHERE user_id = $1 AND status = $2`)).

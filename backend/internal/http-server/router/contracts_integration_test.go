@@ -326,4 +326,21 @@ func TestAPIContracts(t *testing.T) {
 		require.Zero(t, pendingSecrets)
 	})
 
+	t.Run("focus presence validates and expires through real routes", func(t *testing.T) {
+		for _, body := range []string{`{"session_id":-1}`, `{"abandon_session_id":-1}`, `{"unknown":1}`, `{} {}`, `{"session_id":1.5}`, "{"} {
+			request("POST", "/me/focus/presence", body, "", 400)
+		}
+		started := request("POST", "/pomodoros/start", `{}`, "presence-start", 201)
+		sessionID := int64(started["session"].(map[string]any)["id"].(float64))
+		presence := request("POST", "/me/focus/presence", fmt.Sprintf(`{"session_id":%d}`, sessionID), "", 200)
+		require.Equal(t, "focus", presence["focus"].(map[string]any)["phase"])
+		_, err := store.DB.ExecContext(ctx, `UPDATE pomodoro_sessions SET presence_expires_at=clock_timestamp()-INTERVAL '1 second',started_at=clock_timestamp()-INTERVAL '25 minutes' WHERE id=$1`, sessionID)
+		require.NoError(t, err)
+		request("POST", fmt.Sprintf("/pomodoros/%d/stop", sessionID), `{"action":"completed"}`, "presence-expired", 404)
+		presence = request("POST", "/me/focus/presence", fmt.Sprintf(`{"session_id":%d}`, sessionID), "", 200)
+		focus := presence["focus"].(map[string]any)
+		require.Nil(t, focus["session"])
+		require.Equal(t, "connection_lost", focus["last_interruption"].(map[string]any)["reason"])
+	})
+
 }
