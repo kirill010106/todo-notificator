@@ -193,9 +193,9 @@ func (s *Storage) FinishPomodoroSession(ctx context.Context, userID, sessionID i
 			}
 		}
 		var status string
-		var eligible bool
-		if err := tx.QueryRowContext(ctx, `SELECT task_id, status, COALESCE(started_at <= CURRENT_TIMESTAMP - INTERVAL '24 minutes', false) FROM pomodoro_sessions WHERE id = $1 AND user_id = $2 FOR UPDATE`, sessionID, userID).
-			Scan(&taskID, &status, &eligible); err != nil {
+		var eligible, present bool
+		if err := tx.QueryRowContext(ctx, `SELECT task_id, status, COALESCE(started_at <= CURRENT_TIMESTAMP - INTERVAL '24 minutes', false), presence_expires_at>clock_timestamp() FROM pomodoro_sessions WHERE id = $1 AND user_id = $2 FOR UPDATE`, sessionID, userID).
+			Scan(&taskID, &status, &eligible, &present); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				return storage.ErrSessionNotFound
 			}
@@ -203,6 +203,10 @@ func (s *Storage) FinishPomodoroSession(ctx context.Context, userID, sessionID i
 		}
 		if status != domain.PomodoroStatusActive {
 			return storage.ErrSessionNotFound
+		}
+		if !present {
+			_, err := tx.ExecContext(ctx, `UPDATE pomodoro_sessions SET status='abandoned',completed_at=presence_expires_at,interruption_reason='connection_lost' WHERE id=$1 AND user_id=$2`, sessionID, userID)
+			return err
 		}
 		if taskID != nil && task.ID != *taskID {
 			return storage.ErrTaskNotFound

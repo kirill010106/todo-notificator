@@ -86,7 +86,7 @@ function setup(elapsed?: number, failStop = false, count = 0) {
       }) as unknown as ReturnType<typeof useApp>,
   );
   vi.mocked(api).mockImplementation(async (path, init) => {
-    if (path === "/me/focus") return { focus: snapshot() } as never;
+    if (path === "/me/focus" || path === "/me/focus/presence") return { focus: snapshot() } as never;
     if (path === "/pomodoros/start") {
       session = {
         id: 10,
@@ -237,4 +237,32 @@ describe("server Pomodoro flow", () => {
       vi.mocked(api).mock.calls.filter(([path]) => path.endsWith("/stop")),
     ).toHaveLength(1);
   });
+  it("confirms the active session every 15 seconds and warns before leaving", async () => {
+    const { mount } = setup(60);
+    const view = mount();
+    await act(async () => { await vi.advanceTimersByTimeAsync(31000); });
+    const calls = vi.mocked(api).mock.calls.filter(([path]) => path === "/me/focus/presence");
+    expect(calls).toHaveLength(3);
+    for (const [, init] of calls)
+      expect(JSON.parse(init!.body as string)).toEqual({ session_id: 9, abandon_session_id: 0 });
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    view.unmount();
+    const after = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(after);
+    expect(after.defaultPrevented).toBe(false);
+  });
+  it("reconciles a pending exit only for the current account", async () => {
+    const { mount } = setup(60);
+    localStorage.setItem("todo:focus-exit:1", "9");
+    localStorage.setItem("todo:focus-exit:2", "99");
+    mount();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    const call = vi.mocked(api).mock.calls.find(([path]) => path === "/me/focus/presence");
+    expect(JSON.parse(call![1]!.body as string)).toEqual({ session_id: 9, abandon_session_id: 9 });
+    expect(localStorage.getItem("todo:focus-exit:1")).toBeNull();
+    expect(localStorage.getItem("todo:focus-exit:2")).toBe("99");
+  });
+
 });

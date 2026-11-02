@@ -15,6 +15,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { api, endSession, errorText, json, refreshAccess } from "../../lib/api";
 import { useApp } from "../../app/context";
 import { Button, Heading, Sheet } from "../../components/ui";
+import type { FocusSnapshot } from "../../lib/types";
 import { secretSoundKey } from "../../lib/sound";
 import s from "../../styles/App.module.css";
 
@@ -286,7 +287,7 @@ export function AccountPage() {
           if (!busy) setLogout(false);
         }}
         title="Выйти из аккаунта?"
-        description="Серверные данные сохранятся. Активный таймер продолжит идти."
+        description="Если есть активная сессия фокуса, она прервётся на всех устройствах без награды. Задача и накопленный опыт сохранятся."
         wide
       >
         <div className={s.stack}>
@@ -299,6 +300,9 @@ export function AccountPage() {
             disabled={busy}
             onClick={() =>
               void run(async () => {
+                const { focus } = await api<{ focus: FocusSnapshot }>("/me/focus");
+                const pendingKey = `todo:focus-exit:${data.user.id}`;
+                if (focus.session) localStorage.setItem(pendingKey, String(focus.session.id));
                 await api("/logout", {
                   method: "POST",
                   body: json({

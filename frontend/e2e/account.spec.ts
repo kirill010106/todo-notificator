@@ -14,7 +14,7 @@ test("secret sound can be activated and disabled", async ({ page }) => {
   await expect(page.getByLabel("Секретный звук")).toBeChecked();
   await page.reload();
   await expect(page.getByLabel("Секретный звук")).toBeChecked();
-  await page.getByLabel("Секретный звук").uncheck();
+  await page.getByLabel("Секретный звук").click();
   await page.reload();
   await expect(page.getByLabel("Секретный звук")).toHaveCount(0);
 });

@@ -8,6 +8,7 @@ import (
 	"github.com/kirill010106/todo-notificator/internal/http-server/apiresponse"
 	"github.com/kirill010106/todo-notificator/internal/http-server/middleware/auth"
 	"github.com/kirill010106/todo-notificator/internal/storage/postgres"
+	"io"
 	"net/http"
 	"strconv"
 )
@@ -141,4 +142,27 @@ func (h Handler) Cancel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	reply(w, 200, map[string]any{"status": "OK"})
+}
+
+func (h Handler) Presence(w http.ResponseWriter, r *http.Request) {
+	user, _ := auth.GetUserID(r.Context())
+	var request struct {
+		SessionID        int64 `json:"session_id"`
+		AbandonSessionID int64 `json:"abandon_session_id"`
+	}
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&request); err != nil || (request.SessionID < 0 || request.AbandonSessionID < 0) {
+		apiresponse.Write(w, r, apiresponse.Problem{Status: 400, Code: apiresponse.ValidationError, Message: "Некорректная сессия"}, apiresponse.Compatibility{})
+		return
+	}
+	if decoder.Decode(new(any)) != io.EOF {
+		apiresponse.Write(w, r, apiresponse.Problem{Status: 400, Code: apiresponse.ValidationError, Message: "Некорректный запрос"}, apiresponse.Compatibility{})
+		return
+	}
+	if err := h.Store.ConfirmFocusPresence(r.Context(), user, request.SessionID, request.AbandonSessionID); err != nil {
+		problem(w, r, err)
+		return
+	}
+	h.Focus(w, r)
 }

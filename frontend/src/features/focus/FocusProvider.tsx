@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, ApiError, errorText } from "../../lib/api";
+import { api, ApiError, errorText, json } from "../../lib/api";
 import { command, actionNotice } from "../../lib/commands";
 import { playSecretSound } from "../../lib/sound";
 import type { Session, FocusSnapshot, Task } from "../../lib/types";
@@ -98,6 +98,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [presenceError, setPresenceError] = useState("");
   const running = useRef(false);
   const attempted = useRef<number | null>(null);
   useEffect(() => {
@@ -111,6 +112,63 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   }, []);
   const state = query.data?.focus;
   const session = state?.session || null;
+  useEffect(() => {
+    let disposed = false;
+    let pending = false;
+    let needsReconcile = true;
+    const controller = new AbortController();
+    const confirm = async () => {
+      if (pending || running.current) return;
+      pending = true;
+      try {
+        const pendingKey = `todo:focus-exit:${data.user.id}`;
+        const abandoned = Number(localStorage.getItem(pendingKey)) || 0;
+        const result = await api<{ focus: FocusSnapshot }>("/me/focus/presence", {
+          method: "POST", body: json({ session_id: session?.id || 0, abandon_session_id: abandoned }), signal: controller.signal,
+        });
+        if (!disposed) {
+          needsReconcile = false;
+          if (abandoned && localStorage.getItem(pendingKey) === String(abandoned))
+            localStorage.removeItem(pendingKey);
+          setPresenceError("");
+          if (result.focus.session?.id !== session?.id || result.focus.last_interruption)
+            await client.invalidateQueries({ queryKey: ["focus"] });
+        }
+      } catch (error) {
+        if (!disposed) setPresenceError(errorText(error));
+      } finally { pending = false; }
+    };
+    void confirm();
+    const timer = setInterval(() => {
+      if (session || needsReconcile || localStorage.getItem(`todo:focus-exit:${data.user.id}`))
+        void confirm();
+    }, 15000);
+    const visible = () => { if (!document.hidden) void confirm(); };
+    const warn = (event: BeforeUnloadEvent) => {
+      if (session) { event.preventDefault(); event.returnValue = ""; }
+    };
+    document.addEventListener("visibilitychange", visible);
+    window.addEventListener("online", visible);
+    if (session) window.addEventListener("beforeunload", warn);
+    return () => {
+      disposed = true;
+      controller.abort();
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("online", visible);
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [session?.id, data.user.id, client]);
+  useEffect(() => {
+    const interruption = state?.last_interruption;
+    if (!interruption) return;
+    const key = `todo:focus-interruption:${data.user.id}:${interruption.session_id}`;
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, "1");
+    notify(interruption.reason === "logout"
+      ? "Сессия прервана при выходе из аккаунта. Награда за фокус не начислена."
+      : "Сессия прервана: связь с приложением отсутствовала больше минуты. Награда за фокус не начислена.");
+  }, [state?.last_interruption?.session_id, data.user.id, notify]);
   const elapsed = Math.max(0, now - query.dataUpdatedAt);
   const serverNow = state ? Date.parse(state.server_now) + elapsed : now;
   const breakSeconds = state?.phase_ends_at
@@ -227,7 +285,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
         seconds,
         phase,
         busy: busy || query.isPending,
-        error: error || (query.isError ? errorText(query.error) : ""),
+        error: error || presenceError || (query.isError ? errorText(query.error) : ""),
         breakId: breakIdentity(state),
         checkBreak: async (expectedId) => {
           const result = await query.refetch();
@@ -266,7 +324,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
         <div className={u.confirmation}>
           <p>
             В первые 30 секунд можно отменить случайный старт.
-            Остановка сессии не уменьшает накопленный опыт.
+            При выходе из аккаунта сессия прервётся без награды. Закрытие приложения или потеря связи на минуту также прервёт сессию. Накопленный опыт сохраняется.
           </p>
           {error && <p role="alert">{error}</p>}
           <div className={u.confirmationActions}>

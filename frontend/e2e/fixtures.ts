@@ -267,7 +267,7 @@ export async function fixture(
         active_pomodoro: active,
         focus: focus(),
       };
-    else if (path === "/me/focus") body = { focus: focus() };
+    else if (path === "/me/focus" || path === "/me/focus/presence") body = { focus: focus() };
     else if (path === "/me/today")
       body = {
         server_now: new Date().toISOString(),

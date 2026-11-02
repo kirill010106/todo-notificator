@@ -14,7 +14,6 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/kirill010106/todo-notificator/internal/http-server/middleware/auth"
 	"github.com/kirill010106/todo-notificator/internal/lib/sl"
-	"github.com/kirill010106/todo-notificator/internal/storage"
 )
 
 type Request struct {
@@ -23,8 +22,7 @@ type Request struct {
 }
 
 type TokenRevoker interface {
-	DeleteRefreshToken(ctx context.Context, token string) error
-	DeleteUserRefreshTokens(ctx context.Context, userID int64) error
+	LogoutWithFocus(ctx context.Context, userID int64, token string, allDevices bool) error
 }
 
 var validate = validator.New()
@@ -44,7 +42,7 @@ func New(log *slog.Logger, tokenRevoker TokenRevoker) http.HandlerFunc {
 		}
 
 		var req Request
-		err := render.DecodeJSON(r.Body, &req)
+		err := render.DecodeJSON(http.MaxBytesReader(w, r.Body, 4096), &req)
 		if err != nil {
 			if errors.Is(err, io.EOF) {
 				log.Info("request body is empty")
@@ -68,26 +66,14 @@ func New(log *slog.Logger, tokenRevoker TokenRevoker) http.HandlerFunc {
 			return
 		}
 
-		if req.AllDevices && hasUserID {
-			err = tokenRevoker.DeleteUserRefreshTokens(r.Context(), userID)
-			if err != nil {
-				log.Error("failed to delete all user tokens", sl.Err(err))
-				apiresponse.Write(w, r, apiresponse.Problem{Status: http.StatusInternalServerError, Code: apiresponse.InternalError, Message: "failed to logout from all devices"}, apiresponse.Compatibility{})
-				return
-			}
-			log.Info("logged out from all devices")
-		} else {
-			err = tokenRevoker.DeleteRefreshToken(r.Context(), req.RefreshToken)
-			if err != nil {
-				if errors.Is(err, storage.ErrRefreshTokenInvalid) {
-					log.Info("refresh token not found or already expired")
-				} else {
-					log.Error("failed to delete refresh token", sl.Err(err))
-					apiresponse.Write(w, r, apiresponse.Problem{Status: http.StatusInternalServerError, Code: apiresponse.InternalError, Message: "failed to logout"}, apiresponse.Compatibility{})
-					return
-				}
-			}
-			log.Info("logged out successfully")
+		if !hasUserID {
+			apiresponse.Write(w, r, apiresponse.Problem{Status: 401, Code: apiresponse.Unauthorized, Message: "unauthorized"}, apiresponse.Compatibility{})
+			return
+		}
+		if err := tokenRevoker.LogoutWithFocus(r.Context(), userID, req.RefreshToken, req.AllDevices); err != nil {
+			log.Error("failed to logout", sl.Err(err))
+			apiresponse.Write(w, r, apiresponse.Problem{Status: 500, Code: apiresponse.InternalError, Message: "failed to logout"}, apiresponse.Compatibility{})
+			return
 		}
 
 		w.WriteHeader(http.StatusNoContent)

@@ -626,4 +626,140 @@ func TestFrontendContracts(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, "idle", idle.Phase)
 	})
+	t.Run("focus presence expiry and logout", func(t *testing.T) {
+		user, other := newUser(), newUser()
+		task := newTask(user)
+		session, err := s.StartPomodoroSession(ctx, user, &task)
+		require.NoError(t, err)
+		require.NoError(t, s.SaveRefreshToken(ctx, user, "focus-token", time.Now().Add(time.Hour)))
+		require.NoError(t, s.SaveRefreshToken(ctx, other, "other-focus-token", time.Now().Add(time.Hour)))
+		_, err = s.DB.ExecContext(ctx, `UPDATE pomodoro_sessions SET started_at=clock_timestamp()-INTERVAL '25 minutes',presence_expires_at=clock_timestamp()-INTERVAL '1 second' WHERE id=$1`, session.ID)
+		require.NoError(t, err)
+		projected, err := s.GetFocusState(ctx, user)
+		require.NoError(t, err)
+		require.Nil(t, projected.Session)
+		require.Equal(t, session.ID, projected.LastInterruption.SessionID)
+		// A rejected command must not undo the separately committed expiry.
+		response, err := s.ExecuteOperation(ctx, user, "late-complete", "POST /api/v1/pomodoros/1/stop", nil, func(context.Context) domain.OperationResponse {
+			return domain.OperationResponse{Status: 404, Body: []byte(`{"error":"not active"}`)}
+		})
+		require.NoError(t, err)
+		require.Equal(t, 404, response.Status)
+		require.NoError(t, s.ConfirmFocusPresence(ctx, user, session.ID, 0))
+		var status, reason string
+		require.NoError(t, s.DB.QueryRowContext(ctx, `SELECT status,interruption_reason FROM pomodoro_sessions WHERE id=$1`, session.ID).Scan(&status, &reason))
+		require.Equal(t, "abandoned", status)
+		require.Equal(t, "connection_lost", reason)
+		require.ErrorIs(t, s.FinishPomodoroSession(ctx, user, session.ID, "completed", true), storage.ErrSessionNotFound)
+		unchanged, err := s.GetTask(ctx, user, task)
+		require.NoError(t, err)
+		require.Equal(t, "pending", unchanged.Status)
+		wallet, err := readWallet(ctx, s.DB, user)
+		require.NoError(t, err)
+		require.EqualValues(t, 50, wallet.Coins)
+
+		next, err := s.StartPomodoroSession(ctx, user, &task)
+		require.NoError(t, err)
+		// Another user and a stale tab cannot renew or interrupt this session.
+		var before, after time.Time
+		require.NoError(t, s.DB.QueryRowContext(ctx, `SELECT presence_expires_at FROM pomodoro_sessions WHERE id=$1`, next.ID).Scan(&before))
+		require.NoError(t, s.ConfirmFocusPresence(ctx, other, next.ID, next.ID))
+		require.NoError(t, s.ConfirmFocusPresence(ctx, user, session.ID, session.ID))
+		require.NoError(t, s.DB.QueryRowContext(ctx, `SELECT presence_expires_at FROM pomodoro_sessions WHERE id=$1`, next.ID).Scan(&after))
+		require.True(t, before.Equal(after))
+		require.NoError(t, s.ConfirmFocusPresence(ctx, user, next.ID, 0))
+		require.NoError(t, s.LogoutWithFocus(ctx, user, "other-focus-token", false))
+		active, err := s.GetActivePomodoroSession(ctx, user)
+		require.NoError(t, err)
+		require.Equal(t, next.ID, active.ID)
+		require.NoError(t, s.LogoutWithFocus(ctx, user, "focus-token", false))
+		require.NoError(t, s.DB.QueryRowContext(ctx, `SELECT status,interruption_reason FROM pomodoro_sessions WHERE id=$1`, next.ID).Scan(&status, &reason))
+		require.Equal(t, "abandoned", status)
+		require.Equal(t, "logout", reason)
+		require.ErrorIs(t, s.FinishPomodoroSession(ctx, user, next.ID, "completed", false), storage.ErrSessionNotFound)
+		newest, err := s.StartPomodoroSession(ctx, user, nil)
+		require.NoError(t, err)
+		require.NoError(t, s.LogoutWithFocus(ctx, user, "focus-token", false))
+		active, err = s.GetActivePomodoroSession(ctx, user)
+		require.NoError(t, err)
+		require.Equal(t, newest.ID, active.ID)
+		// Completion wins when committed before logout; logout must not change rewards.
+		_, err = s.DB.ExecContext(ctx, `UPDATE pomodoro_sessions SET started_at=clock_timestamp()-INTERVAL '25 minutes' WHERE id=$1`, newest.ID)
+		require.NoError(t, err)
+		require.NoError(t, s.FinishPomodoroSession(ctx, user, newest.ID, "completed", false))
+		require.NoError(t, s.SaveRefreshToken(ctx, user, "second-focus-token", time.Now().Add(time.Hour)))
+		require.NoError(t, s.LogoutWithFocus(ctx, user, "second-focus-token", true))
+		require.NoError(t, s.DB.QueryRowContext(ctx, `SELECT status FROM pomodoro_sessions WHERE id=$1`, newest.ID).Scan(&status))
+		require.Equal(t, "completed", status)
+		wallet, err = readWallet(ctx, s.DB, user)
+		require.NoError(t, err)
+		require.EqualValues(t, 60, wallet.Coins)
+	})
+
+	t.Run("logout rolls back interruption if token revocation fails", func(t *testing.T) {
+		user := newUser()
+		session, err := s.StartPomodoroSession(ctx, user, nil)
+		require.NoError(t, err)
+		require.NoError(t, s.SaveRefreshToken(ctx, user, "rollback-focus-token", time.Now().Add(time.Hour)))
+		_, err = s.DB.ExecContext(ctx, `CREATE FUNCTION fail_focus_logout() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'test revocation failure'; END $$;
+   CREATE TRIGGER fail_focus_logout BEFORE DELETE ON refresh_tokens FOR EACH ROW EXECUTE FUNCTION fail_focus_logout()`)
+		require.NoError(t, err)
+		defer func() {
+			_, err := s.DB.ExecContext(ctx, `DROP TRIGGER fail_focus_logout ON refresh_tokens; DROP FUNCTION fail_focus_logout()`)
+			require.NoError(t, err)
+		}()
+		require.Error(t, s.LogoutWithFocus(ctx, user, "rollback-focus-token", false))
+		active, err := s.GetActivePomodoroSession(ctx, user)
+		require.NoError(t, err)
+		require.Equal(t, session.ID, active.ID)
+		var count int
+		require.NoError(t, s.DB.QueryRowContext(ctx, `SELECT count(*) FROM refresh_tokens WHERE user_id=$1`, user).Scan(&count))
+		require.Equal(t, 1, count)
+	})
+
+	t.Run("completion and logout race has one terminal result", func(t *testing.T) {
+		for i := 0; i < 6; i++ {
+			user := newUser()
+			session, err := s.StartPomodoroSession(ctx, user, nil)
+			require.NoError(t, err)
+			token := fmt.Sprintf("race-focus-%d", user)
+			require.NoError(t, s.SaveRefreshToken(ctx, user, token, time.Now().Add(time.Hour)))
+			_, err = s.DB.ExecContext(ctx, `UPDATE pomodoro_sessions SET started_at=clock_timestamp()-INTERVAL '25 minutes' WHERE id=$1`, session.ID)
+			require.NoError(t, err)
+			ready := make(chan struct{})
+			results := make(chan error, 2)
+			go func() { <-ready; results <- s.LogoutWithFocus(ctx, user, token, false) }()
+			go func() { <-ready; results <- s.FinishPomodoroSession(ctx, user, session.ID, "completed", false) }()
+			close(ready)
+			for j := 0; j < 2; j++ {
+				err := <-results
+				require.True(t, err == nil || errors.Is(err, storage.ErrSessionNotFound), "%v", err)
+			}
+			var status string
+			require.NoError(t, s.DB.QueryRowContext(ctx, `SELECT status FROM pomodoro_sessions WHERE id=$1`, session.ID).Scan(&status))
+			wallet, err := readWallet(ctx, s.DB, user)
+			require.NoError(t, err)
+			if status == "completed" {
+				require.EqualValues(t, 60, wallet.Coins)
+			} else {
+				require.Equal(t, "abandoned", status)
+				require.EqualValues(t, 50, wallet.Coins)
+			}
+		}
+	})
+
+	t.Run("new start replaces an expired session without presence request", func(t *testing.T) {
+		user := newUser()
+		old, err := s.StartPomodoroSession(ctx, user, nil)
+		require.NoError(t, err)
+		_, err = s.DB.ExecContext(ctx, `UPDATE pomodoro_sessions SET presence_expires_at=clock_timestamp()-INTERVAL '1 second' WHERE id=$1`, old.ID)
+		require.NoError(t, err)
+		next, err := s.StartPomodoroSession(ctx, user, nil)
+		require.NoError(t, err)
+		require.NotEqual(t, old.ID, next.ID)
+		var status string
+		require.NoError(t, s.DB.QueryRowContext(ctx, `SELECT status FROM pomodoro_sessions WHERE id=$1`, old.ID).Scan(&status))
+		require.Equal(t, "abandoned", status)
+	})
+
 }

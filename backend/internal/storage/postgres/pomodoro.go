@@ -17,6 +17,9 @@ import (
 func (s *Storage) StartPomodoroSession(ctx context.Context, userID int64, taskID *int64) (*domain.PomodoroSession, error) {
 	session := &domain.PomodoroSession{}
 	err := s.withUserTx(ctx, userID, func(tx *sql.Tx) error {
+		if err := expireFocusTx(ctx, tx, userID); err != nil {
+			return err
+		}
 		if taskID != nil {
 			if _, err := lockTask(ctx, tx, userID, *taskID); err != nil {
 				return err
@@ -52,7 +55,7 @@ func (s *Storage) GetActivePomodoroSession(ctx context.Context, userID int64) (*
 	query := `
         SELECT id, user_id, task_id, status, started_at, duration_minutes, breaks_used, created_at
         FROM pomodoro_sessions 
-        WHERE user_id = $1 AND status = $2
+        WHERE user_id = $1 AND status = $2 AND presence_expires_at > clock_timestamp()
     `
 
 	session := &domain.PomodoroSession{}
