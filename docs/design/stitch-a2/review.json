@@ -1,0 +1,68 @@
+[
+  {
+    "viewport": 1280,
+    "scrollWidth": 1280,
+    "manrope": true,
+    "smallButtons": [],
+    "name": "desktop-base",
+    "noInventedCompletionDate": true
+  },
+  {
+    "viewport": 1280,
+    "scrollWidth": 1280,
+    "manrope": true,
+    "smallButtons": [],
+    "name": "desktop-created",
+    "noInventedCompletionDate": true
+  },
+  {
+    "viewport": 1280,
+    "scrollWidth": 1280,
+    "manrope": true,
+    "smallButtons": [],
+    "name": "desktop-search",
+    "noInventedCompletionDate": true
+  },
+  {
+    "viewport": 1280,
+    "scrollWidth": 1280,
+    "manrope": true,
+    "smallButtons": [],
+    "name": "desktop-completed",
+    "noInventedCompletionDate": true
+  },
+  {
+    "viewport": 390,
+    "scrollWidth": 390,
+    "manrope": true,
+    "smallButtons": [],
+    "name": "mobile-base",
+    "noInventedCompletionDate": true
+  },
+  {
+    "viewport": 390,
+    "scrollWidth": 390,
+    "manrope": true,
+    "smallButtons": [],
+    "name": "mobile-created",
+    "noInventedCompletionDate": true,
+    "createdTaskVisible": true
+  },
+  {
+    "viewport": 390,
+    "scrollWidth": 390,
+    "manrope": true,
+    "smallButtons": [],
+    "name": "mobile-search",
+    "noInventedCompletionDate": true,
+    "searchCounterSingleLine": true
+  },
+  {
+    "viewport": 390,
+    "scrollWidth": 390,
+    "manrope": true,
+    "smallButtons": [],
+    "name": "mobile-completed",
+    "noInventedCompletionDate": true
+  }
+]

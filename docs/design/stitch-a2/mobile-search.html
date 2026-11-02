@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+
+<html lang="ru"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>UX A2 · Mobile · Поиск · Проверка v3</title>
+<!-- Google Fonts: Manrope -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS CDN -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              DEFAULT: '#34745b',
+              dark: '#275845',
+              light: '#eaf2ee',
+            }
+          },
+          fontFamily: {
+            sans: ['Manrope', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+<!-- BEGIN: Custom Global Styles -->
+<style data-purpose="global-touch-targets">
+    /* Universal 44px tap targets as specified */
+    button, a, input, select {
+      min-height: 44px;
+      min-width: 44px;
+    }
+    body {
+      font-family: 'Manrope', sans-serif;
+      background-color: #f7f8f5;
+      color: #18181b;
+      margin: 0 auto;
+      width: 390px;
+      max-width: 390px;
+      min-height: 100vh;
+      position: relative;
+    }
+  </style>
+<!-- END: Custom Global Styles -->
+</head>
+<body class="antialiased selection:bg-brand selection:text-white flex flex-col justify-between">
+<!-- BEGIN: TopAppHeader -->
+<header class="w-full px-4 pt-3 pb-2 flex items-center justify-between border-b border-zinc-200/60 bg-[#f7f8f5]" data-purpose="top-navigation">
+<!-- Brand Logo and App Name -->
+<div class="flex items-center gap-2">
+<div class="w-8 h-8 rounded-lg bg-[#34745b] flex items-center justify-center text-white shadow-sm shrink-0">
+<!-- Leaf / Task notification check icon -->
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24">
+<path d="M12 2C6.5 2 2 6.5 2 12c0 3.5 1.8 6.6 4.6 8.3.4.3.9 0 .9-.5v-2.2c0-.5.4-.9.9-.9h.2c4.4 0 8-3.6 8-8 0-3.7-2.9-6.7-6.6-6.7z"></path>
+<path d="m9 12 2 2 4-4"></path>
+</svg>
+</div>
+<span class="text-base font-bold text-zinc-900 tracking-tight">ToDo Notificator</span>
+</div>
+<!-- User Profile Button (Touch target 44x44) -->
+<button aria-label="Профиль" class="flex items-center justify-center rounded-full text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/50 transition-colors" type="button">
+<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewbox="0 0 24 24">
+<circle cx="12" cy="8" r="4"></circle>
+<path d="M4 20c0-3.5 3.5-6 8-6s8 2.5 8 6"></path>
+</svg>
+</button>
+</header>
+<!-- END: TopAppHeader -->
+<!-- BEGIN: MainContent -->
+<main class="w-full px-4 pt-4 pb-[120px] flex-1 flex flex-col gap-4">
+<!-- Screen Title and New Task Action -->
+<div class="flex items-start justify-between gap-2" data-purpose="page-title-section">
+<div>
+<h1 class="text-[26px] leading-tight font-bold text-zinc-900 tracking-tight">Задачи</h1>
+<p class="text-xs text-zinc-500 font-medium mt-0.5">Понедельник, 2 ноября · 12:00</p>
+</div>
+<!-- Primary Action: New Task Button (min 44px) -->
+<button class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-[#34745b] hover:bg-[#275845] active:scale-[0.98] text-white text-xs font-bold rounded-xl shadow-sm transition-all shrink-0" type="button">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewbox="0 0 24 24">
+<path d="M12 4.5v15m7.5-7.5h-15" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<span>Новая задача</span>
+</button>
+</div>
+<!-- Segmented Control Tabs (At least 52px height, 44px inner buttons) -->
+<nav aria-label="Статус задач" class="w-full bg-zinc-200/70 p-1 rounded-xl flex items-center min-h-[52px]" data-purpose="segmented-control">
+<button class="flex-1 min-h-[44px] bg-white text-zinc-900 font-bold text-sm rounded-lg shadow-sm flex items-center justify-center transition-colors" type="button">
+        В работе
+      </button>
+<button class="flex-1 min-h-[44px] text-zinc-600 hover:text-zinc-900 font-medium text-sm rounded-lg flex items-center justify-center transition-colors" type="button">
+        Завершённые
+      </button>
+</nav>
+<!-- Search and Filter Bar -->
+<section class="flex flex-col gap-1.5" data-purpose="search-control">
+<div class="flex items-center gap-2">
+<!-- Search Input Field Container -->
+<div class="relative flex-1 flex items-center">
+<div class="absolute left-3 flex items-center pointer-events-none text-zinc-500">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<circle cx="11" cy="11" r="7"></circle>
+<path d="m20 20-3.5-3.5" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</div>
+<input aria-label="Поиск задач" class="w-full pl-10 pr-10 py-2.5 bg-white border border-zinc-300 rounded-xl text-sm font-medium text-zinc-900 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#34745b] focus:border-transparent transition-all shadow-sm" type="text" value="отчёт"/>
+<!-- Clear Button (44x44 tap target) -->
+<button aria-label="Очистить поиск" class="absolute right-0 top-0 bottom-0 flex items-center justify-center text-zinc-400 hover:text-zinc-700 transition-colors" type="button">
+<svg class="w-4 h-4 bg-zinc-200 hover:bg-zinc-300 rounded-full p-0.5 text-zinc-600" fill="none" stroke="currentColor" stroke-width="2.5" viewbox="0 0 24 24">
+<path d="M6 18L18 6M6 6l12 12" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</button>
+</div>
+<!-- Filter Toggle Button (44x44 tap target) -->
+<button aria-label="Фильтры" class="bg-white border border-zinc-300 hover:bg-zinc-50 rounded-xl flex items-center justify-center text-zinc-700 shadow-sm shrink-0" type="button">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewbox="0 0 24 24">
+<path d="M3 6h18M7 12h10m-7 6h4" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</button>
+</div>
+<!-- Search Status Subtitle Caption -->
+<p class="text-[11px] text-zinc-500 font-medium px-1">
+        По всем задачам в работе · Найдена 1 задача
+      </p>
+</section>
+<!-- BEGIN: TaskGroupsList -->
+<div class="flex flex-col gap-2.5" data-purpose="task-groups">
+<!-- Group 1: Просроченные (Collapsed) -->
+<article class="bg-white border border-zinc-200/80 rounded-2xl overflow-hidden shadow-xs" data-purpose="group-overdue">
+<div class="flex items-center justify-between px-3 py-1 min-h-[48px]">
+<div class="flex items-center gap-2">
+<button aria-label="Развернуть Просроченные" class="flex items-center justify-center text-zinc-400 -ml-1" type="button">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewbox="0 0 24 24">
+<path d="m9 5 7 7-7 7" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</button>
+<span class="text-sm font-semibold text-zinc-800">Просроченные</span>
+<!-- Badge 0 из 2 strictly nowrap -->
+<span class="inline-flex items-center justify-center px-2 py-0.5 bg-zinc-100 text-zinc-500 text-xs font-semibold rounded-full whitespace-nowrap shrink-0">
+              0 из 2
+            </span>
+</div>
+<span class="text-xs text-zinc-400 font-medium">Нет совпадений</span>
+</div>
+</article>
+<!-- Group 2: Сегодня (Collapsed) -->
+<article class="bg-white border border-zinc-200/80 rounded-2xl overflow-hidden shadow-xs" data-purpose="group-today">
+<div class="flex items-center justify-between px-3 py-1 min-h-[48px]">
+<div class="flex items-center gap-2">
+<button aria-label="Развернуть Сегодня" class="flex items-center justify-center text-zinc-400 -ml-1" type="button">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewbox="0 0 24 24">
+<path d="m9 5 7 7-7 7" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</button>
+<span class="text-sm font-semibold text-zinc-800">Сегодня</span>
+<!-- Badge 0 из 4 strictly nowrap -->
+<span class="inline-flex items-center justify-center px-2 py-0.5 bg-zinc-100 text-zinc-500 text-xs font-semibold rounded-full whitespace-nowrap shrink-0">
+              0 из 4
+            </span>
+</div>
+<span class="text-xs text-zinc-400 font-medium">Нет совпадений</span>
+</div>
+</article>
+<!-- Group 3: Предстоящие (Expanded with 1 result) -->
+<article class="bg-white border-2 border-[#34745b]/40 rounded-2xl p-2.5 flex flex-col gap-3 shadow-xs" data-purpose="group-upcoming-expanded">
+<!-- Group Header (Clean, single-line badge, without crowded label) -->
+<div class="flex items-center justify-between min-h-[44px]">
+<div class="flex items-center gap-2">
+<!-- Chevron Down (44x44 touch area) -->
+<button aria-label="Свернуть Предстоящие" class="flex items-center justify-center text-zinc-700 -ml-1" type="button">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewbox="0 0 24 24">
+<path d="m19 9-7 7-7-7" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</button>
+<h2 class="text-sm font-bold text-zinc-900">Предстоящие</h2>
+<!-- Counter Badge: strictly one line '1 из 19' -->
+<span class="inline-flex items-center justify-center px-2.5 py-1 bg-[#34745b] text-white text-xs font-semibold rounded-full whitespace-nowrap shrink-0 min-w-[64px] text-center">
+              1 из 19
+            </span>
+</div>
+</div>
+<!-- Task Item Card Container -->
+<div class="w-full bg-[#fcfdfa] border border-zinc-200/90 rounded-xl p-3 flex flex-col gap-2.5">
+<div class="flex items-start gap-2.5">
+<!-- Left Completion Circle Button (min 44x44 tap area) -->
+<button aria-label="Отметить выполненной" class="flex items-center justify-center text-zinc-400 hover:text-[#34745b] -ml-2 -mt-2 shrink-0" type="button">
+<div class="w-5 h-5 rounded-full border-2 border-zinc-400 hover:border-[#34745b] transition-colors"></div>
+</button>
+<!-- Task Meta & Title -->
+<div class="flex-1 min-w-0">
+<p class="text-sm text-zinc-900 font-semibold tracking-tight">
+                Подготовить <mark class="bg-yellow-200 text-zinc-900 font-semibold px-1 rounded">отчёт</mark>
+</p>
+<div class="flex items-center gap-2 mt-1">
+<span class="inline-block px-1.5 py-0.5 bg-emerald-50 text-[#34745b] border border-emerald-200 text-[10px] font-semibold rounded">
+                  Работа
+                </span>
+<span class="text-xs text-zinc-500 font-medium">завтра, 18:00</span>
+</div>
+</div>
+</div>
+<!-- Bottom Action Buttons in Task Card -->
+<div class="flex items-center justify-end gap-1.5 border-t border-zinc-100 pt-2">
+<!-- Focus Mode Button (Play Icon + Label, 44px min touch target) -->
+<button class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-[#eaf2ee] hover:bg-[#d8e8e0] text-[#34745b] text-xs font-bold rounded-lg transition-colors" type="button">
+<svg class="w-3.5 h-3.5 fill-current" viewbox="0 0 24 24">
+<path d="M8 5v14l11-7z"></path>
+</svg>
+<span>Фокус</span>
+</button>
+<!-- More Options Button (44x44 tap target) -->
+<button aria-label="Дополнительные действия" class="flex items-center justify-center text-zinc-500 hover:text-zinc-800 rounded-lg hover:bg-zinc-100 transition-colors" type="button">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<circle cx="12" cy="12" r="1.5"></circle>
+<circle cx="6" cy="12" r="1.5"></circle>
+<circle cx="18" cy="12" r="1.5"></circle>
+</svg>
+</button>
+</div>
+</div>
+</article>
+<!-- Group 4: Без срока (Collapsed) -->
+<article class="bg-white border border-zinc-200/80 rounded-2xl overflow-hidden shadow-xs" data-purpose="group-no-date">
+<div class="flex items-center justify-between px-3 py-1 min-h-[48px]">
+<div class="flex items-center gap-2">
+<button aria-label="Развернуть Без срока" class="flex items-center justify-center text-zinc-400 -ml-1" type="button">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewbox="0 0 24 24">
+<path d="m9 5 7 7-7 7" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</button>
+<span class="text-sm font-semibold text-zinc-800">Без срока</span>
+<!-- Badge 0 из 7 strictly nowrap -->
+<span class="inline-flex items-center justify-center px-2 py-0.5 bg-zinc-100 text-zinc-500 text-xs font-semibold rounded-full whitespace-nowrap shrink-0">
+              0 из 7
+            </span>
+</div>
+<span class="text-xs text-zinc-400 font-medium">Нет совпадений</span>
+</div>
+</article>
+</div>
+<!-- END: TaskGroupsList -->
+</main>
+<!-- END: MainContent -->
+<!-- BEGIN: BottomNavigation -->
+<nav aria-label="Основная навигация" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-[390px] h-[76px] bg-white border-t border-zinc-200/80 px-6 flex items-center justify-between z-50 shadow-md" data-purpose="bottom-bar">
+<!-- Tab 1: Задачи (Active) -->
+<a aria-current="page" class="flex flex-col items-center justify-center gap-1 text-[#34745b] focus:outline-none" href="#">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewbox="0 0 24 24">
+<path d="M3.75 6.75h16.5M3.75 12h10.5m-10.5 5.25h16.5" stroke-linecap="round" stroke-linejoin="round"></path>
+<path d="m19 12 2-2m-2 2-2-2" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<span class="text-[11px] font-bold">Задачи</span>
+</a>
+<!-- Tab 2: Фокус -->
+<a class="flex flex-col items-center justify-center gap-1 text-zinc-400 hover:text-zinc-600 focus:outline-none transition-colors" href="#">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<circle cx="12" cy="12" r="8"></circle>
+<path d="M12 8v4l3 3" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<span class="text-[11px] font-semibold">Фокус</span>
+</a>
+<!-- Tab 3: Ещё -->
+<a class="flex flex-col items-center justify-center gap-1 text-zinc-400 hover:text-zinc-600 focus:outline-none transition-colors" href="#">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<circle cx="6" cy="12" r="1.5"></circle>
+<circle cx="12" cy="12" r="1.5"></circle>
+<circle cx="18" cy="12" r="1.5"></circle>
+</svg>
+<span class="text-[11px] font-semibold">Ещё</span>
+</a>
+</nav>
+<!-- END: BottomNavigation -->
+</body></html>

@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+
+<html lang="ru"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>UX A2 · Mobile · Список v2 · Проверка v3</title>
+<!-- Google Fonts: Manrope -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS v3 CDN with plugins -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Manrope', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              DEFAULT: '#34745b',
+              dark: '#285a46',
+              light: '#eaf2ee',
+            },
+            surface: '#f7f8f5',
+          }
+        }
+      }
+    }
+  </script>
+<style data-purpose="accessibility-tap-targets">
+    /* Universal 44px tap targets enforcement */
+    button, a, input, select {
+      min-height: 44px;
+      min-width: 44px;
+    }
+  </style>
+<style data-purpose="layout-and-reset">
+    body {
+      width: 390px;
+      max-width: 390px;
+      margin: 0 auto;
+      min-height: 100vh;
+      background-color: #f7f8f5;
+      font-family: 'Manrope', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+  </style>
+</head>
+<body class="bg-surface text-zinc-900 relative selection:bg-brand/20">
+<!-- BEGIN: MainHeader -->
+<header class="w-full px-4 pt-3 pb-2 flex items-center justify-between" data-purpose="app-header">
+<div class="flex items-center gap-2">
+<!-- App Brand Logo Icon -->
+<div aria-label="ToDo Notificator Logo" class="w-9 h-9 rounded-xl bg-brand flex items-center justify-center text-white shadow-sm flex-shrink-0">
+<svg class="w-5 h-5 fill-current" viewbox="0 0 24 24">
+<path d="M12 2C6.48 2 2 6.48 2 12c0 3.84 2.16 7.18 5.34 8.87.16-.9.46-2.02.5-2.22.14-.65.91-4.04.91-4.04s-.23-.46-.23-1.14c0-1.07.62-1.87 1.39-1.87.66 0 .97.49.97 1.09 0 .66-.42 1.65-.64 2.56-.18.77.38 1.39 1.14 1.39 1.37 0 2.42-1.44 2.42-3.53 0-1.85-1.33-3.14-3.22-3.14-2.35 0-3.73 1.76-3.73 3.58 0 .71.27 1.47.61 1.89.07.08.08.15.06.24-.06.27-.2.83-.23.95-.04.16-.13.2-.3.12-1.12-.52-1.82-2.16-1.82-3.48 0-2.83 2.06-5.43 5.94-5.43 3.12 0 5.54 2.22 5.54 5.19 0 3.1-1.95 5.59-4.66 5.59-.91 0-1.77-.47-2.06-1.03l-.56 2.14c-.2.78-.75 1.76-1.12 2.36C9.28 21.82 10.6 22 12 22c5.52 0 10-4.48 10-10S17.52 2 12 2z"></path>
+</svg>
+</div>
+<span class="font-bold text-lg text-zinc-900 tracking-tight">ToDo Notificator</span>
+</div>
+<!-- Profile Action Button -->
+<button aria-label="Профиль пользователя" class="w-11 h-11 flex items-center justify-center rounded-full text-zinc-700 hover:bg-zinc-200/60 active:scale-95 transition-all" type="button">
+<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewbox="0 0 24 24">
+<path d="M18 20a6 6 0 0 0-12 0"></path>
+<circle cx="12" cy="10" r="4"></circle>
+<circle cx="12" cy="12" r="10"></circle>
+</svg>
+</button>
+</header>
+<!-- END: MainHeader -->
+<!-- BEGIN: MainContent -->
+<main class="px-4 pb-[120px] pt-1" data-purpose="tasks-container">
+<!-- Title and Add Button Bar -->
+<div class="flex items-start justify-between gap-2 mt-2 mb-4">
+<div>
+<h1 class="text-[26px] font-bold text-zinc-900 leading-tight">Задачи</h1>
+<p class="text-xs font-medium text-zinc-500 mt-1">Понедельник, 2 ноября · 12:00</p>
+</div>
+<button aria-label="Создать новую задачу" class="inline-flex items-center justify-center gap-1.5 px-4 h-11 bg-brand text-white text-sm font-semibold rounded-xl shadow-sm hover:bg-brand-dark active:scale-[0.98] transition-all flex-shrink-0" type="button">
+<svg class="w-4 h-4 stroke-[2.5]" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+<line x1="12" x2="12" y1="5" y2="19"></line>
+<line x1="5" x2="19" y1="12" y2="12"></line>
+</svg>
+<span>Новая задача</span>
+</button>
+</div>
+<!-- Segmented Control Tabs -->
+<div class="h-[52px] p-1 bg-zinc-200/80 rounded-xl grid grid-cols-2 gap-1 mb-3" data-purpose="task-status-tabs">
+<button aria-selected="true" class="h-11 w-full bg-white text-zinc-900 font-semibold text-sm rounded-lg shadow-sm flex items-center justify-center transition-all" type="button">
+        В работе
+      </button>
+<button aria-selected="false" class="h-11 w-full text-zinc-600 font-medium text-sm rounded-lg hover:text-zinc-900 flex items-center justify-center transition-all" type="button">
+        Завершённые
+      </button>
+</div>
+<!-- Search and Filter Bar -->
+<div class="space-y-1 mb-5" data-purpose="search-and-filter">
+<div class="flex items-center gap-2">
+<div class="relative flex-1">
+<span class="absolute inset-y-0 left-3.5 flex items-center pointer-events-none text-zinc-400">
+<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24">
+<circle cx="11" cy="11" r="8"></circle>
+<line x1="21" x2="16.65" y1="21" y2="16.65"></line>
+</svg>
+</span>
+<input class="w-full h-11 pl-10 pr-3 bg-white border border-zinc-200/80 rounded-xl text-sm placeholder-zinc-400 text-zinc-800 focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand shadow-2xs" placeholder="Поиск задач" type="text"/>
+</div>
+<button aria-label="Фильтры" class="w-11 h-11 bg-white border border-zinc-200/80 rounded-xl flex items-center justify-center text-zinc-600 hover:text-zinc-900 shadow-2xs flex-shrink-0 active:scale-95 transition-all" type="button">
+<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewbox="0 0 24 24">
+<line x1="4" x2="4" y1="21" y2="14"></line>
+<line x1="4" x2="4" y1="10" y2="3"></line>
+<line x1="12" x2="12" y1="21" y2="12"></line>
+<line x1="12" x2="12" y1="8" y2="3"></line>
+<line x1="20" x2="20" y1="21" y2="16"></line>
+<line x1="20" x2="20" y1="12" y2="3"></line>
+<line x1="1" x2="7" y1="14" y2="14"></line>
+<line x1="9" x2="15" y1="8" y2="8"></line>
+<line x1="17" x2="23" y1="16" y2="16"></line>
+</svg>
+</button>
+</div>
+<p class="text-xs text-zinc-500 pl-1 font-medium">По всем задачам в работе</p>
+</div>
+<!-- Groups Container -->
+<div class="space-y-3.5" data-purpose="groups-list">
+<!-- BEGIN: Group 1 - Просроченные -->
+<section class="bg-white border border-zinc-200/90 rounded-2xl p-3 shadow-xs" data-purpose="group-overdue">
+<!-- Group Header -->
+<div class="flex items-center justify-between pb-2 mb-2 border-b border-zinc-100">
+<div class="flex items-center gap-2">
+<button aria-label="Свернуть группу Просроченные" class="w-6 h-6 flex items-center justify-center text-zinc-500" type="button">
+<svg class="w-4 h-4 stroke-[2.2]" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+<polyline points="6 9 12 15 18 9"></polyline>
+</svg>
+</button>
+<h2 class="font-bold text-zinc-900 text-base">Просроченные</h2>
+<span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 bg-red-100/70 text-red-600 text-xs font-bold rounded-full">2</span>
+</div>
+<span class="text-xs text-zinc-400 font-medium">Требуют решения</span>
+</div>
+<!-- Task Card 1 -->
+<article class="p-3 bg-zinc-50/70 rounded-xl border border-zinc-200/60 mb-2">
+<div class="flex items-start gap-2.5">
+<!-- 44x44 touch area completion circle -->
+<button aria-label="Отметить задачу как выполненную" class="w-11 h-11 -ml-2 -mt-2 flex items-center justify-center flex-shrink-0" type="button">
+<span class="w-5 h-5 rounded-full border-2 border-zinc-400 hover:border-brand flex items-center justify-center transition-colors"></span>
+</button>
+<!-- Title & Metadata -->
+<div class="min-w-0 flex-1 pt-0.5">
+<h3 class="text-base font-medium text-zinc-900 leading-snug line-clamp-2">Отправить документы</h3>
+<div class="flex items-center gap-2 mt-1.5 text-[13px]">
+<span class="px-2 py-0.5 bg-zinc-200/80 text-zinc-700 text-xs font-semibold rounded-md">Работа</span>
+<!-- Red text ONLY on overdue date -->
+<span class="text-red-600 font-medium">вчера, 18:00</span>
+</div>
+</div>
+</div>
+<!-- Action Buttons Row -->
+<div class="flex items-center justify-end gap-2 mt-2 pt-1 border-t border-zinc-200/40">
+<button aria-label="Фокус на задачу" class="h-11 px-3.5 bg-brand-light text-brand rounded-xl font-semibold text-xs flex items-center gap-1.5 active:scale-95 transition-all" type="button">
+<svg class="w-3.5 h-3.5 fill-current" viewbox="0 0 24 24">
+<polygon points="5 3 19 12 5 21 5 3"></polygon>
+</svg>
+<span>Фокус</span>
+</button>
+<button aria-label="Другие действия" class="w-11 h-11 text-zinc-500 hover:text-zinc-800 flex items-center justify-center rounded-xl hover:bg-zinc-100 transition-colors" type="button">
+<svg class="w-5 h-5" fill="currentColor" viewbox="0 0 24 24">
+<circle cx="5" cy="12" r="2"></circle>
+<circle cx="12" cy="12" r="2"></circle>
+<circle cx="19" cy="12" r="2"></circle>
+</svg>
+</button>
+</div>
+</article>
+<!-- Expand Tasks Button -->
+<button class="w-full h-11 flex items-center justify-center gap-1.5 text-xs font-semibold text-brand hover:bg-brand-light/50 rounded-xl transition-colors" type="button">
+<span>Показать ещё 1</span>
+<svg class="w-3.5 h-3.5 stroke-[2.2]" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+<polyline points="6 9 12 15 18 9"></polyline>
+</svg>
+</button>
+</section>
+<!-- END: Group 1 - Просроченные -->
+<!-- BEGIN: Group 2 - Сегодня -->
+<section class="bg-white border border-zinc-200/90 rounded-2xl p-3 shadow-xs" data-purpose="group-today">
+<!-- Group Header -->
+<div class="flex items-center justify-between pb-2 mb-2 border-b border-zinc-100">
+<div class="flex items-center gap-2">
+<button aria-label="Свернуть группу Сегодня" class="w-6 h-6 flex items-center justify-center text-zinc-500" type="button">
+<svg class="w-4 h-4 stroke-[2.2]" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+<polyline points="6 9 12 15 18 9"></polyline>
+</svg>
+</button>
+<h2 class="font-bold text-zinc-900 text-base">Сегодня</h2>
+<span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 bg-brand-light text-brand text-xs font-bold rounded-full">4</span>
+</div>
+<span class="text-xs text-zinc-400 font-medium">Со сроком сегодня</span>
+</div>
+<!-- Task Card 2.1 -->
+<article class="p-3 bg-zinc-50/70 rounded-xl border border-zinc-200/60 mb-2">
+<div class="flex items-start gap-2.5">
+<button aria-label="Отметить задачу как выполненную" class="w-11 h-11 -ml-2 -mt-2 flex items-center justify-center flex-shrink-0" type="button">
+<span class="w-5 h-5 rounded-full border-2 border-zinc-400 hover:border-brand flex items-center justify-center transition-colors"></span>
+</button>
+<div class="min-w-0 flex-1 pt-0.5">
+<h3 class="text-base font-medium text-zinc-900 leading-snug line-clamp-2">Подготовить материалы для встречи</h3>
+<div class="flex items-center gap-2 mt-1.5 text-[13px]">
+<span class="px-2 py-0.5 bg-zinc-200/80 text-zinc-700 text-xs font-semibold rounded-md">Работа</span>
+<span class="text-zinc-500 font-medium">сегодня, 14:00</span>
+</div>
+</div>
+</div>
+<div class="flex items-center justify-end gap-2 mt-2 pt-1 border-t border-zinc-200/40">
+<button aria-label="Фокус на задачу" class="h-11 px-3.5 bg-brand-light text-brand rounded-xl font-semibold text-xs flex items-center gap-1.5 active:scale-95 transition-all" type="button">
+<svg class="w-3.5 h-3.5 fill-current" viewbox="0 0 24 24">
+<polygon points="5 3 19 12 5 21 5 3"></polygon>
+</svg>
+<span>Фокус</span>
+</button>
+<button aria-label="Другие действия" class="w-11 h-11 text-zinc-500 hover:text-zinc-800 flex items-center justify-center rounded-xl hover:bg-zinc-100 transition-colors" type="button">
+<svg class="w-5 h-5" fill="currentColor" viewbox="0 0 24 24">
+<circle cx="5" cy="12" r="2"></circle>
+<circle cx="12" cy="12" r="2"></circle>
+<circle cx="19" cy="12" r="2"></circle>
+</svg>
+</button>
+</div>
+</article>
+<!-- Task Card 2.2 -->
+<article class="p-3 bg-zinc-50/70 rounded-xl border border-zinc-200/60 mb-2">
+<div class="flex items-start gap-2.5">
+<button aria-label="Отметить задачу как выполненную" class="w-11 h-11 -ml-2 -mt-2 flex items-center justify-center flex-shrink-0" type="button">
+<span class="w-5 h-5 rounded-full border-2 border-zinc-400 hover:border-brand flex items-center justify-center transition-colors"></span>
+</button>
+<div class="min-w-0 flex-1 pt-0.5">
+<h3 class="text-base font-medium text-zinc-900 leading-snug line-clamp-2">Продумать новую идею</h3>
+<div class="flex items-center gap-2 mt-1.5 text-[13px]">
+<span class="px-2 py-0.5 bg-zinc-200/80 text-zinc-700 text-xs font-semibold rounded-md">Работа</span>
+<span class="text-zinc-500 font-medium">сегодня, 16:00</span>
+</div>
+</div>
+</div>
+<div class="flex items-center justify-end gap-2 mt-2 pt-1 border-t border-zinc-200/40">
+<button aria-label="Фокус на задачу" class="h-11 px-3.5 bg-brand-light text-brand rounded-xl font-semibold text-xs flex items-center gap-1.5 active:scale-95 transition-all" type="button">
+<svg class="w-3.5 h-3.5 fill-current" viewbox="0 0 24 24">
+<polygon points="5 3 19 12 5 21 5 3"></polygon>
+</svg>
+<span>Фокус</span>
+</button>
+<button aria-label="Другие действия" class="w-11 h-11 text-zinc-500 hover:text-zinc-800 flex items-center justify-center rounded-xl hover:bg-zinc-100 transition-colors" type="button">
+<svg class="w-5 h-5" fill="currentColor" viewbox="0 0 24 24">
+<circle cx="5" cy="12" r="2"></circle>
+<circle cx="12" cy="12" r="2"></circle>
+<circle cx="19" cy="12" r="2"></circle>
+</svg>
+</button>
+</div>
+</article>
+<!-- Expand Tasks Button -->
+<button class="w-full h-11 flex items-center justify-center gap-1.5 text-xs font-semibold text-brand hover:bg-brand-light/50 rounded-xl transition-colors" type="button">
+<span>Показать ещё 2</span>
+<svg class="w-3.5 h-3.5 stroke-[2.2]" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+<polyline points="6 9 12 15 18 9"></polyline>
+</svg>
+</button>
+</section>
+<!-- END: Group 2 - Сегодня -->
+<!-- BEGIN: Group 3 - Предстоящие (Collapsed) -->
+<section class="bg-white border border-zinc-200/90 rounded-2xl px-3 py-1 shadow-xs" data-purpose="group-upcoming">
+<button aria-expanded="false" class="w-full h-11 flex items-center justify-between text-left" type="button">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 flex items-center justify-center text-zinc-400">
+<svg class="w-4 h-4 stroke-[2.2]" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+<polyline points="9 18 15 12 9 6"></polyline>
+</svg>
+</span>
+<span class="font-bold text-zinc-900 text-base">Предстоящие</span>
+<span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 bg-zinc-100 text-zinc-600 text-xs font-bold rounded-full">18</span>
+</div>
+<span class="text-xs text-zinc-400 font-medium">Со сроком после сегодня</span>
+</button>
+</section>
+<!-- END: Group 3 - Предстоящие -->
+<!-- BEGIN: Group 4 - Без срока (Collapsed) -->
+<section class="bg-white border border-zinc-200/90 rounded-2xl px-3 py-1 shadow-xs" data-purpose="group-no-deadline">
+<button aria-expanded="false" class="w-full h-11 flex items-center justify-between text-left" type="button">
+<div class="flex items-center gap-2">
+<span class="w-6 h-6 flex items-center justify-center text-zinc-400">
+<svg class="w-4 h-4 stroke-[2.2]" fill="none" stroke="currentColor" viewbox="0 0 24 24">
+<polyline points="9 18 15 12 9 6"></polyline>
+</svg>
+</span>
+<span class="font-bold text-zinc-900 text-base">Без срока</span>
+<span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 bg-zinc-100 text-zinc-600 text-xs font-bold rounded-full">7</span>
+</div>
+<span class="text-xs text-zinc-400 font-medium">Задачи без срока</span>
+</button>
+</section>
+<!-- END: Group 4 - Без срока -->
+</div>
+</main>
+<!-- END: MainContent -->
+<!-- BEGIN: BottomNav -->
+<nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-[390px] h-[76px] bg-white border-t border-zinc-200/90 z-50 px-4 flex items-center justify-around" data-purpose="bottom-navigation">
+<!-- Tab: Задачи (Active) -->
+<a aria-current="page" class="h-11 px-3 flex flex-col items-center justify-center gap-1 text-brand active:scale-95 transition-transform" href="#tasks">
+<svg class="w-5 h-5 stroke-[2.2]" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" viewbox="0 0 24 24">
+<line x1="8" x2="21" y1="6" y2="6"></line>
+<line x1="8" x2="21" y1="12" y2="12"></line>
+<line x1="8" x2="21" y1="18" y2="18"></line>
+<polyline points="3 6 4 7 6 5"></polyline>
+<polyline points="3 12 4 13 6 11"></polyline>
+<polyline points="3 18 4 19 6 17"></polyline>
+</svg>
+<span class="text-[11px] font-bold tracking-tight">Задачи</span>
+</a>
+<!-- Tab: Фокус -->
+<a class="h-11 px-3 flex flex-col items-center justify-center gap-1 text-zinc-400 hover:text-zinc-600 active:scale-95 transition-transform" href="#focus">
+<svg class="w-5 h-5 stroke-[2]" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" viewbox="0 0 24 24">
+<circle cx="12" cy="12" r="10"></circle>
+<polyline points="12 6 12 12 16 14"></polyline>
+</svg>
+<span class="text-[11px] font-medium tracking-tight">Фокус</span>
+</a>
+<!-- Tab: Ещё -->
+<a class="h-11 px-3 flex flex-col items-center justify-center gap-1 text-zinc-400 hover:text-zinc-600 active:scale-95 transition-transform" href="#more">
+<svg class="w-5 h-5 stroke-[2]" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" viewbox="0 0 24 24">
+<circle cx="12" cy="12" r="1"></circle>
+<circle cx="19" cy="12" r="1"></circle>
+<circle cx="5" cy="12" r="1"></circle>
+</svg>
+<span class="text-[11px] font-medium tracking-tight">Ещё</span>
+</a>
+</nav>
+<!-- END: BottomNav -->
+</body></html>
