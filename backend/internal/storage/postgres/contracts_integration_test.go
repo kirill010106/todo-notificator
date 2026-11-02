@@ -684,6 +684,15 @@ func TestFrontendContracts(t *testing.T) {
 		active, err = s.GetActivePomodoroSession(ctx, user)
 		require.NoError(t, err)
 		require.Equal(t, newest.ID, active.ID)
+		// Authenticated all-device logout must still revoke tokens after refresh rotation.
+		require.NoError(t, s.SaveRefreshToken(ctx, user, "rotated-all-devices-token", time.Now().Add(time.Hour)))
+		require.NoError(t, s.LogoutWithFocus(ctx, user, "focus-token", true))
+		var tokens int
+		require.NoError(t, s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM refresh_tokens WHERE user_id=$1`, user).Scan(&tokens))
+		require.Zero(t, tokens)
+		active, err = s.GetActivePomodoroSession(ctx, user)
+		require.NoError(t, err)
+		require.Equal(t, newest.ID, active.ID, "a stale logout cannot interrupt newer focus")
 		// Completion wins when committed before logout; logout must not change rewards.
 		_, err = s.DB.ExecContext(ctx, `UPDATE pomodoro_sessions SET started_at=clock_timestamp()-INTERVAL '25 minutes' WHERE id=$1`, newest.ID)
 		require.NoError(t, err)

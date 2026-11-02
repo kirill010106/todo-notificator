@@ -49,13 +49,11 @@ func (s *Storage) LogoutWithFocus(ctx context.Context, user int64, token string,
 		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM refresh_tokens WHERE user_id=$1 AND token_hash=$2)`, user, refreshTokenHash(token)).Scan(&ownsToken); err != nil {
 			return err
 		}
-		// A retry of an already completed logout must not interrupt a newer session.
-		if !ownsToken {
-			return nil
-		}
-
-		if _, err := tx.ExecContext(ctx, `UPDATE pomodoro_sessions SET status='abandoned', completed_at=clock_timestamp(), interruption_reason='logout' WHERE user_id=$1 AND status='active'`, user); err != nil {
-			return err
+		// A stale token may revoke all devices with valid access auth, but cannot interrupt a newer focus.
+		if ownsToken {
+			if _, err := tx.ExecContext(ctx, `UPDATE pomodoro_sessions SET status='abandoned', completed_at=clock_timestamp(), interruption_reason='logout' WHERE user_id=$1 AND status='active'`, user); err != nil {
+				return err
+			}
 		}
 		if all {
 			_, err := tx.ExecContext(ctx, `DELETE FROM refresh_tokens WHERE user_id=$1`, user)
