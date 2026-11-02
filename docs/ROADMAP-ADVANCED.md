@@ -1,6 +1,6 @@
 # Состояние проекта и план развития
 
-Актуализировано 15 октября 2026 года по текущему коду. Это рабочий список оставшихся задач, а не отчет о проверке production. Правила API находятся в [OpenAPI](openapi.yaml), начисления — в [BUSINESS-LOGIC.md](BUSINESS-LOGIC.md), устройство клиента — в [FRONTEND.md](FRONTEND.md).
+Актуализировано 02 ноября 2026 года по текущему коду. Это рабочий список оставшихся задач, а не отчет о проверке production. Правила API находятся в [OpenAPI](openapi.yaml), начисления — в [BUSINESS-LOGIC.md](BUSINESS-LOGIC.md), устройство клиента — в [FRONTEND.md](FRONTEND.md). Комплексный аудит backend: [BACKEND-AUDIT-2026-11-02.md](BACKEND-AUDIT-2026-11-02.md).
 
 ## Что уже реализовано
 
