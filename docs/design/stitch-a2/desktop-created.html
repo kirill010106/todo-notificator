@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+
+<html lang="ru">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=1280, initial-scale=1.0" name="viewport"/>
+<title>UX A2 · Задачи · Desktop · После создания</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Manrope', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              DEFAULT: '#34745b',
+              hover: '#295d49',
+              light: '#eaf4ee',
+              border: '#c2decfa6',
+            },
+            surface: '#f5fbf6',
+            page: '#f7f8f5',
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Manrope', sans-serif;
+      background-color: #f7f8f5;
+      color: #1a221e;
+      margin: 0;
+      padding: 0;
+      width: 1280px;
+      min-height: 1024px;
+    }
+  </style>
+</head>
+<body class="flex min-h-screen text-[#1a221e]">
+<!-- Сайдбар шириной ровно 224px -->
+<aside class="w-[224px] min-w-[224px] bg-white border-r border-[#e3ebe5] flex flex-col justify-between p-5 select-none shrink-0">
+<div>
+<!-- Логотип ToDo Notificator -->
+<div class="flex items-center gap-3 mb-8">
+<div class="w-9 h-9 rounded-xl bg-[#34745b] text-white flex items-center justify-center shadow-sm">
+<svg class="w-5 h-5 fill-current" viewbox="0 0 24 24">
+<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14.5l-4-4 1.41-1.41L11 13.67l6.59-6.59L19 8.5l-8 8z"></path>
+</svg>
+</div>
+<div class="leading-tight">
+<div class="font-bold text-[15px] tracking-tight text-[#162a22]">ToDo Notificator</div>
+<div class="text-[11px] text-[#71857b] font-medium">Рабочее место</div>
+</div>
+</div>
+<!-- Основная навигация: Задачи (активно), Фокус, Категории, Прогресс, Награды -->
+<nav class="space-y-1">
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-[#eaf4ee] text-[#34745b] font-semibold text-[14px] transition-colors" href="#">
+<svg class="w-5 h-5 stroke-current stroke-[2.2] fill-none" viewbox="0 0 24 24">
+<path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<span>Задачи</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-[#53655d] hover:bg-[#f1f6f2] hover:text-[#1a221e] font-medium text-[14px] transition-colors" href="#">
+<svg class="w-5 h-5 stroke-current stroke-[2] fill-none" viewbox="0 0 24 24">
+<circle cx="12" cy="12" r="9"></circle>
+<path d="M12 7v5l3 3" stroke-linecap="round"></path>
+</svg>
+<span>Фокус</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-[#53655d] hover:bg-[#f1f6f2] hover:text-[#1a221e] font-medium text-[14px] transition-colors" href="#">
+<svg class="w-5 h-5 stroke-current stroke-[2] fill-none" viewbox="0 0 24 24">
+<path d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<span>Категории</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-[#53655d] hover:bg-[#f1f6f2] hover:text-[#1a221e] font-medium text-[14px] transition-colors" href="#">
+<svg class="w-5 h-5 stroke-current stroke-[2] fill-none" viewbox="0 0 24 24">
+<path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<span>Прогресс</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-[#53655d] hover:bg-[#f1f6f2] hover:text-[#1a221e] font-medium text-[14px] transition-colors" href="#">
+<svg class="w-5 h-5 stroke-current stroke-[2] fill-none" viewbox="0 0 24 24">
+<path d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 01-2-2V7a2 2 0 012-2h14a2 2 0 012 2v3a2 2 0 01-2 2M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<span>Награды</span>
+</a>
+</nav>
+</div>
+<!-- Нижняя часть сайдбара: Тариф и Premium, Настройки -->
+<div class="border-t border-[#edf3ee] pt-4 space-y-1.5">
+<a class="flex items-center justify-between px-3 py-2 rounded-xl text-[#53655d] hover:bg-[#f1f6f2] transition-colors text-[13px] font-medium" href="#">
+<div class="flex items-center gap-2.5">
+<svg class="w-4 h-4 stroke-current stroke-[2] fill-none" viewbox="0 0 24 24">
+<rect height="14" rx="2" width="20" x="2" y="5"></rect>
+<path d="M2 10h20"></path>
+</svg>
+<span>Тариф и Premium</span>
+</div>
+<span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-[#eaf4ee] text-[#34745b]">Free</span>
+</a>
+<a class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[#53655d] hover:bg-[#f1f6f2] transition-colors text-[13px] font-medium" href="#">
+<svg class="w-4 h-4 stroke-current stroke-[2] fill-none" viewbox="0 0 24 24">
+<circle cx="12" cy="12" r="3"></circle>
+<path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" stroke-linecap="round"></path>
+</svg>
+<span>Настройки</span>
+</a>
+</div>
+</aside>
+<!-- Основная рабочая область контента -->
+<main class="flex-1 px-9 py-8 max-w-[1056px]">
+<!-- Шапка страницы -->
+<div class="flex items-center justify-between mb-7">
+<div>
+<h1 class="text-[28px] font-bold text-[#14231c] tracking-tight leading-none">Задачи</h1>
+<p class="text-[13px] text-[#697c72] mt-1.5 font-medium">Понедельник, 2 ноября · 12:00 Europe/Moscow</p>
+</div>
+<button class="h-11 px-5 rounded-xl bg-[#34745b] hover:bg-[#295d49] text-white font-semibold text-[14px] flex items-center gap-2 shadow-sm transition-all duration-150 active:scale-[0.98]">
+<svg class="w-4 h-4 stroke-current stroke-[2.5]" fill="none" viewbox="0 0 24 24">
+<path d="M12 5v14m-7-7h14" stroke-linecap="round"></path>
+</svg>
+<span>Новая задача</span>
+</button>
+</div>
+<!-- Тулбар фильтрации и поиска -->
+<div class="flex items-center gap-4 mb-7">
+<div class="h-[52px] min-h-[52px] bg-[#e7eee9] p-1 rounded-xl flex items-center gap-1 shrink-0"><button class="tab-btn min-h-[44px] min-w-[44px] px-4 rounded-lg bg-white text-[#162720] font-semibold text-[14px] shadow-sm transition-all flex items-center justify-center">В работе</button><button class="tab-btn min-h-[44px] min-w-[44px] px-4 rounded-lg text-[#556960] hover:text-[#162720] font-medium text-[14px] transition-colors flex items-center justify-center">Завершённые</button></div>
+<div class="relative flex-1">
+<svg class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#73857b]" fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24">
+<circle cx="11" cy="11" r="8"></circle>
+<path d="M21 21l-4.35-4.35" stroke-linecap="round"></path>
+</svg>
+<input class="w-full h-11 pl-10 pr-4 bg-white border border-[#dde6e0] rounded-xl text-[14px] text-[#1a221e] placeholder-[#7d8f85] focus:outline-none focus:border-[#34745b] focus:ring-1 focus:ring-[#34745b] transition-all" placeholder="Поиск по всем задачам в работе" type="text"/>
+</div>
+<button class="h-11 px-4 bg-white border border-[#dde6e0] hover:bg-[#f6faf7] rounded-xl text-[#34463d] font-semibold text-[13px] flex items-center gap-2 transition-colors shrink-0">
+<svg class="w-4 h-4 stroke-current stroke-[2]" fill="none" viewbox="0 0 24 24">
+<path d="M3 4h18M6 10h12M9 16h6M11 20h2" stroke-linecap="round"></path>
+</svg>
+<span>Фильтры</span>
+</button>
+</div>
+<!-- Секции задач: Просроченные (2, 1 строка + Показать ещё 1), Сегодня (4, 3 строки + Показать ещё 1), Предстоящие (19, раскрыта: NEW + Записаться к врачу + Показать ещё 17 + inline подтверждение), Без срока (7, свёрнута) -->
+<div class="space-y-4">
+<!-- 1. Секция «Просроченные» (Счётчик: 2, 1 строка + Показать ещё 1) -->
+<section class="bg-white border border-[#e2ece5] rounded-2xl overflow-hidden shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
+<div class="flex items-center justify-between px-5 py-3.5 bg-white border-b border-[#edf3ee] select-none cursor-pointer">
+<div class="flex items-center gap-2.5">
+<svg class="w-4 h-4 text-[#4a5e54] stroke-current stroke-[2.2] fill-none transition-transform" viewbox="0 0 24 24">
+<path d="M19 9l-7 7-7-7" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<h2 class="text-[15px] font-bold text-[#1a241f]">Просроченные</h2>
+<span class="px-2 py-0.5 rounded-full bg-[#fdeeee] text-[#c93b3b] font-bold text-[12px]">2</span>
+</div>
+</div>
+<div class="divide-y divide-[#f0f5f1]">
+<div class="px-5 py-3.5 flex items-center justify-between hover:bg-[#fafdfb] transition-colors group"><div class="flex items-center gap-3.5 min-w-0"><button aria-label="Завершить задачу" class="w-11 h-11 min-h-[44px] min-w-[44px] flex items-center justify-center -ml-2 text-[#99ab9f] hover:text-[#34745b] transition-colors shrink-0"><span class="w-5 h-5 rounded-full border-2 border-[#93a79a] hover:border-[#34745b] inline-block"></span></button><div class="min-w-0"><span class="text-[16px] font-semibold text-[#18231e] group-hover:text-[#34745b] cursor-pointer transition-colors block truncate">Отправить документы</span><div class="flex items-center gap-2 mt-1 text-[13px] text-[#697d72]"><span class="px-2 py-0.5 rounded bg-[#eef4f0] text-[#345c4b] font-medium text-[13px]">Работа</span><span class="text-[#8ba094]">•</span><span class="text-[#d13a3a] font-medium text-[13px]">вчера, 18:00</span></div></div></div><div class="flex items-center gap-2 shrink-0"><button class="h-11 min-h-[44px] min-w-[44px] px-3.5 rounded-xl border border-[#cfe2d7] bg-[#f8fcf9] hover:bg-[#eaf4ee] text-[#34745b] font-semibold text-[13px] flex items-center gap-2 transition-colors"><svg class="w-3.5 h-3.5 fill-current" viewbox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg><span>Фокус</span></button><button aria-label="Опции" class="w-11 h-11 min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-[#73857b] hover:bg-[#f1f6f2] hover:text-[#18241f] transition-colors"><svg class="w-5 h-5 fill-current" viewbox="0 0 24 24"><path d="M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"></path></svg></button></div></div>
+</div>
+<div class="px-5 py-2.5 bg-[#fbfdfb] border-t border-[#edf4ee]"><button class="min-h-[44px] min-w-[44px] px-3 text-[13px] font-semibold text-[#34745b] hover:underline flex items-center gap-1.5"><span>Показать ещё 1</span><svg class="w-3.5 h-3.5 stroke-current stroke-[2.2] fill-none" viewbox="0 0 24 24"><path d="M19 9l-7 7-7-7" stroke-linecap="round"></path></svg></button></div>
+</section>
+<!-- 2. Секция «Сегодня» (Счётчик: 4, 3 строки + Показать ещё 1) -->
+<section class="bg-white border border-[#e2ece5] rounded-2xl overflow-hidden shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
+<div class="flex items-center justify-between px-5 py-3.5 bg-white border-b border-[#edf3ee] select-none cursor-pointer">
+<div class="flex items-center gap-2.5">
+<svg class="w-4 h-4 text-[#4a5e54] stroke-current stroke-[2.2] fill-none" viewbox="0 0 24 24">
+<path d="M19 9l-7 7-7-7" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<h2 class="text-[15px] font-bold text-[#1a241f]">Сегодня</h2>
+<span class="px-2 py-0.5 rounded-full bg-[#eaf4ee] text-[#34745b] font-bold text-[12px]">4</span>
+</div>
+<span class="text-[13px] text-[#697d72] font-medium">Со сроком сегодня</span>
+</div>
+<div class="divide-y divide-[#f0f5f1]"><!-- 1: Подготовить материалы для встречи --><div class="px-5 py-3.5 flex items-center justify-between hover:bg-[#fafdfb] transition-colors group"><div class="flex items-center gap-3.5 min-w-0"><button aria-label="Завершить задачу" class="w-11 h-11 min-h-[44px] min-w-[44px] flex items-center justify-center -ml-2 text-[#99ab9f] hover:text-[#34745b] transition-colors shrink-0"><span class="w-5 h-5 rounded-full border-2 border-[#93a79a] hover:border-[#34745b] inline-block"></span></button><div class="min-w-0"><span class="text-[16px] font-semibold text-[#18231e] group-hover:text-[#34745b] cursor-pointer transition-colors block truncate">Подготовить материалы для встречи</span><div class="flex items-center gap-2 mt-1 text-[13px] text-[#697d72]"><span class="px-2 py-0.5 rounded bg-[#eef4f0] text-[#345c4b] font-medium text-[13px]">Работа</span><span class="text-[#8ba094]">•</span><span class="text-[13px]">сегодня, 14:00</span></div></div></div><div class="flex items-center gap-2 shrink-0"><button class="h-11 min-h-[44px] min-w-[44px] px-3.5 rounded-xl border border-[#cfe2d7] bg-[#f8fcf9] hover:bg-[#eaf4ee] text-[#34745b] font-semibold text-[13px] flex items-center gap-2 transition-colors"><svg class="w-3.5 h-3.5 fill-current" viewbox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg><span>Фокус</span></button><button aria-label="Опции" class="w-11 h-11 min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-[#73857b] hover:bg-[#f1f6f2] hover:text-[#18241f] transition-colors"><svg class="w-5 h-5 fill-current" viewbox="0 0 24 24"><path d="M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"></path></svg></button></div></div><!-- 2: Продумать новую идею --><div class="px-5 py-3.5 flex items-center justify-between hover:bg-[#fafdfb] transition-colors group"><div class="flex items-center gap-3.5 min-w-0"><button aria-label="Завершить задачу" class="w-11 h-11 min-h-[44px] min-w-[44px] flex items-center justify-center -ml-2 text-[#99ab9f] hover:text-[#34745b] transition-colors shrink-0"><span class="w-5 h-5 rounded-full border-2 border-[#93a79a] hover:border-[#34745b] inline-block"></span></button><div class="min-w-0"><span class="text-[16px] font-semibold text-[#18231e] group-hover:text-[#34745b] cursor-pointer transition-colors block truncate">Продумать новую идею</span><div class="flex items-center gap-2 mt-1 text-[13px] text-[#697d72]"><span class="px-2 py-0.5 rounded bg-[#eef4f0] text-[#345c4b] font-medium text-[13px]">Работа</span><span class="text-[#8ba094]">•</span><span class="text-[13px]">сегодня, 16:00</span></div></div></div><div class="flex items-center gap-2 shrink-0"><button class="h-11 min-h-[44px] min-w-[44px] px-3.5 rounded-xl border border-[#cfe2d7] bg-[#f8fcf9] hover:bg-[#eaf4ee] text-[#34745b] font-semibold text-[13px] flex items-center gap-2 transition-colors"><svg class="w-3.5 h-3.5 fill-current" viewbox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg><span>Фокус</span></button><button aria-label="Опции" class="w-11 h-11 min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-[#73857b] hover:bg-[#f1f6f2] hover:text-[#18241f] transition-colors"><svg class="w-5 h-5 fill-current" viewbox="0 0 24 24"><path d="M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"></path></svg></button></div></div><!-- 3: Купить продукты --><div class="px-5 py-3.5 flex items-center justify-between hover:bg-[#fafdfb] transition-colors group"><div class="flex items-center gap-3.5 min-w-0"><button aria-label="Завершить задачу" class="w-11 h-11 min-h-[44px] min-w-[44px] flex items-center justify-center -ml-2 text-[#99ab9f] hover:text-[#34745b] transition-colors shrink-0"><span class="w-5 h-5 rounded-full border-2 border-[#93a79a] hover:border-[#34745b] inline-block"></span></button><div class="min-w-0"><span class="text-[16px] font-semibold text-[#18231e] group-hover:text-[#34745b] cursor-pointer transition-colors block truncate">Купить продукты</span><div class="flex items-center gap-2 mt-1 text-[13px] text-[#697d72]"><span class="px-2 py-0.5 rounded bg-[#f3edf5] text-[#553b66] font-medium text-[13px]">Личное</span><span class="text-[#8ba094]">•</span><span class="text-[13px]">сегодня, 19:00</span></div></div></div><div class="flex items-center gap-2 shrink-0"><button class="h-11 min-h-[44px] min-w-[44px] px-3.5 rounded-xl border border-[#cfe2d7] bg-[#f8fcf9] hover:bg-[#eaf4ee] text-[#34745b] font-semibold text-[13px] flex items-center gap-2 transition-colors"><svg class="w-3.5 h-3.5 fill-current" viewbox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg><span>Фокус</span></button><button aria-label="Опции" class="w-11 h-11 min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-[#73857b] hover:bg-[#f1f6f2] hover:text-[#18241f] transition-colors"><svg class="w-5 h-5 fill-current" viewbox="0 0 24 24"><path d="M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"></path></svg></button></div></div></div>
+<div class="px-5 py-2.5 bg-[#fbfdfb] border-t border-[#edf4ee]"><button class="min-h-[44px] min-w-[44px] px-3 text-[13px] font-semibold text-[#34745b] hover:underline flex items-center gap-1.5"><span>Показать ещё 1</span><svg class="w-3.5 h-3.5 stroke-current stroke-[2.2] fill-none" viewbox="0 0 24 24"><path d="M19 9l-7 7-7-7" stroke-linecap="round"></path></svg></button></div>
+</section>
+<!-- 3. Секция «Предстоящие» (Счётчик меняется 18 → 19, РАСКРЫТА. NEW: «Подготовить отчёт» + «Записаться к врачу» + Показать ещё 17) -->
+<section class="bg-white border-2 border-[#b8dfcb] rounded-2xl overflow-hidden shadow-[0_2px_8px_rgba(52,116,91,0.06)] transition-all">
+<!-- Шапка аккордеона «Предстоящие» (раскрыта) -->
+<div class="flex items-center justify-between px-5 py-3.5 bg-[#f8fdfa] border-b border-[#e1f0e7] select-none cursor-pointer">
+<div class="flex items-center gap-2.5">
+<svg class="w-4 h-4 text-[#34745b] stroke-current stroke-[2.2] fill-none" viewbox="0 0 24 24">
+<path d="M19 9l-7 7-7-7" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<h2 class="text-[15px] font-bold text-[#14261e]">Предстоящие</h2>
+<span class="px-2 py-0.5 rounded-full bg-[#34745b] text-white font-bold text-[12px]">19</span>
+</div>
+<span class="text-[13px] text-[#567263] font-medium">Со сроком после сегодня</span>
+</div>
+<!-- Inline-подтверждение о создании задачи прямо над списком новой группы -->
+<div class="mx-5 my-3 px-4 py-2 bg-[#edf7f1] border border-[#c6e6d5] rounded-xl flex items-center justify-between gap-4 shadow-xs"><div class="flex items-center gap-3 text-[13px] text-[#204a39] flex-wrap"><div class="w-5 h-5 rounded-full bg-[#34745b] text-white flex items-center justify-center shrink-0"><svg class="w-3 h-3 fill-current" viewbox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"></path></svg></div><span class="font-medium leading-normal">«Подготовить отчёт» добавлена в «Предстоящие».</span><button class="min-h-[44px] min-w-[44px] px-2 font-bold underline text-[#34745b] hover:text-[#255642] inline-flex items-center justify-center text-[13px]">Открыть задачу</button></div><button aria-label="Закрыть уведомление" class="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-[#5d806f] hover:text-[#204a39] hover:bg-[#dcefe5] transition-colors shrink-0"><svg class="w-4 h-4 stroke-current stroke-[2]" fill="none" viewbox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12" stroke-linecap="round"></path></svg></button></div>
+<!-- Список задач группы Предстоящие -->
+<div class="divide-y divide-[#f0f5f1]"><!-- Вновь созданная задача: Подготовить отчёт --><div class="px-5 py-3.5 flex items-center justify-between bg-[#f4faf6] hover:bg-[#edf7f1] transition-colors group"><div class="flex items-center gap-3.5 min-w-0"><button aria-label="Завершить задачу" class="w-11 h-11 min-h-[44px] min-w-[44px] flex items-center justify-center -ml-2 text-[#99ab9f] hover:text-[#34745b] transition-colors shrink-0"><span class="w-5 h-5 rounded-full border-2 border-[#34745b] hover:bg-[#eaf4ee] inline-block"></span></button><div class="min-w-0"><div class="flex items-center gap-2"><span class="text-[16px] font-bold text-[#18231e] group-hover:text-[#34745b] cursor-pointer transition-colors block truncate">Подготовить отчёт</span><span class="px-2 py-0.5 rounded text-[13px] font-extrabold bg-[#34745b] text-white tracking-wider uppercase leading-none">Новая</span></div><div class="flex items-center gap-2 mt-1 text-[13px] text-[#697d72]"><span class="px-2 py-0.5 rounded bg-[#e3efe8] text-[#285743] font-semibold text-[13px]">Работа</span><span class="text-[#8ba094]">•</span><span class="font-medium text-[#2d493c] text-[13px]">завтра, 18:00</span></div></div></div><div class="flex items-center gap-2 shrink-0"><button class="h-11 min-h-[44px] min-w-[44px] px-3.5 rounded-xl border border-[#34745b] bg-[#34745b] text-white hover:bg-[#295d49] font-semibold text-[13px] flex items-center gap-2 shadow-xs transition-colors"><svg class="w-3.5 h-3.5 fill-current" viewbox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg><span>Фокус</span></button><button aria-label="Опции" class="w-11 h-11 min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-[#73857b] hover:bg-[#e2f0e8] hover:text-[#18241f] transition-colors"><svg class="w-5 h-5 fill-current" viewbox="0 0 24 24"><path d="M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"></path></svg></button></div></div><!-- Вторая строка: Записаться к врачу --><div class="px-5 py-3.5 flex items-center justify-between hover:bg-[#fafdfb] transition-colors group"><div class="flex items-center gap-3.5 min-w-0"><button aria-label="Завершить задачу" class="w-11 h-11 min-h-[44px] min-w-[44px] flex items-center justify-center -ml-2 text-[#99ab9f] hover:text-[#34745b] transition-colors shrink-0"><span class="w-5 h-5 rounded-full border-2 border-[#93a79a] hover:border-[#34745b] inline-block"></span></button><div class="min-w-0"><span class="text-[16px] font-semibold text-[#18231e] group-hover:text-[#34745b] cursor-pointer transition-colors block truncate">Записаться к врачу</span><div class="flex items-center gap-2 mt-1 text-[13px] text-[#697d72]"><span class="px-2 py-0.5 rounded bg-[#f3edf5] text-[#553b66] font-medium text-[13px]">Личное</span><span class="text-[#8ba094]">•</span><span class="text-[13px]">5 ноября, 10:00</span></div></div></div><div class="flex items-center gap-2 shrink-0"><button class="h-11 min-h-[44px] min-w-[44px] px-3.5 rounded-xl border border-[#cfe2d7] bg-[#f8fcf9] hover:bg-[#eaf4ee] text-[#34745b] font-semibold text-[13px] flex items-center gap-2 transition-colors"><svg class="w-3.5 h-3.5 fill-current" viewbox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg><span>Фокус</span></button><button aria-label="Опции" class="w-11 h-11 min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-[#73857b] hover:bg-[#f1f6f2] hover:text-[#18241f] transition-colors"><svg class="w-5 h-5 fill-current" viewbox="0 0 24 24"><path d="M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"></path></svg></button></div></div></div>
+<!-- Футер группы: Показать ещё 17 -->
+<div class="px-5 py-2.5 bg-[#fbfdfb] border-t border-[#edf4ee]"><button class="min-h-[44px] min-w-[44px] px-3 text-[13px] font-semibold text-[#34745b] hover:underline flex items-center gap-1.5"><span>Показать ещё 17</span><svg class="w-3.5 h-3.5 stroke-current stroke-[2.2] fill-none" viewbox="0 0 24 24"><path d="M19 9l-7 7-7-7" stroke-linecap="round"></path></svg></button></div>
+</section>
+<!-- 4. Секция «Без срока» (Счётчик: 7, свёрнута, 0 видимых строк, подпись «Задачи без срока») -->
+<section class="bg-white border border-[#e2ece5] rounded-2xl overflow-hidden shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
+<div class="flex items-center justify-between px-5 py-4 bg-white select-none cursor-pointer hover:bg-[#fafcfb] transition-colors">
+<div class="flex items-center gap-2.5">
+<svg class="w-4 h-4 text-[#75877e] stroke-current stroke-[2.2] fill-none" viewbox="0 0 24 24">
+<path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<h2 class="text-[15px] font-bold text-[#1a241f]">Без срока</h2>
+<span class="px-2 py-0.5 rounded-full bg-[#edf3ef] text-[#55695f] font-bold text-[12px]">7</span>
+</div>
+<span class="text-[13px] text-[#718579] font-medium">Задачи без срока</span>
+</div>
+</section>
+</div>
+</main>
+</body>
+</html>
+
