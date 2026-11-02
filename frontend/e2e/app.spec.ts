@@ -346,7 +346,7 @@ test("mobile landing has no horizontal overflow", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: /Меньше суеты/ }),
+    page.getByRole("heading", { name: /Задачи на день/ }),
   ).toBeVisible();
   await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 360);
 });

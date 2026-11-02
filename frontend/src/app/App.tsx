@@ -50,7 +50,9 @@ import { RewardsPage } from "../features/rewards/Rewards";
 import { AccountPage, setTheme } from "../features/account/Account";
 import { PasswordRecovery } from "../features/public/PasswordRecovery";
 import { VerificationNotice } from "../features/account/VerificationNotice";
-import { Landing, AuthPage, Verification } from "../features/public/Public";
+import { AuthPage, Verification } from "../features/public/Public";
+import { Landing } from "../features/public/Landing";
+import { FeaturesPage, PricingPage } from "../features/public/MarketingPages";
 import { useShop } from "../lib/shop";
 import s from "../styles/App.module.css";
 
@@ -313,6 +315,8 @@ export function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/" element={<Entry />} />
+            <Route path="/features" element={<FeaturesPage />} />
+            <Route path="/pricing" element={<PricingPage />} />
             <Route
               path="/forgot-password"
               element={<PasswordRecovery key="forgot" />}
