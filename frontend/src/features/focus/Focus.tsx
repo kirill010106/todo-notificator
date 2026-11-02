@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Play, Square, Coffee, Check, ArrowUpRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useApp } from "../../app/context";
-import { Button, Heading, Sheet, State } from "../../components/ui";
+import { Button, Heading, Sheet } from "../../components/ui";
 import { useFocus } from "./FocusProvider";
+import { DockingEntry, DockingGame } from "./docking/Docking";
 export {
   FocusProvider,
   useFocus,
@@ -11,6 +12,7 @@ export {
   loadActiveSession,
 } from "./FocusProvider";
 import s from "../../styles/App.module.css";
+import u from "./Focus.module.css";
 export function FocusPanel({ full = false }: { full?: boolean }) {
   const focus = useFocus();
   const { data } = useApp();
@@ -27,9 +29,15 @@ export function FocusPanel({ full = false }: { full?: boolean }) {
       setDialog(null);
   };
   return (
-    <section className={`${s.focusCard} ${full ? s.focusFull : ""}`}>
-      <div className={s.rowBetween}>
-        <span className={s.eyebrow}>ПРОСТРАНСТВО ФОКУСА</span>
+    <section className={`${u.panel} ${onBreak ? u.breakPanel : ""}`} aria-label="Таймер фокуса">
+      <div className={u.status}>
+        <span className={u.badge}>
+          {focus.phase === "extra-break"
+            ? "Дополнительный перерыв"
+            : focus.phase === "rest"
+              ? "Отдых после сессии"
+              : focus.session ? "Фокус идёт" : "Готов к началу"}
+        </span>
         {!full && (
           <Link
             to="/app/focus"
@@ -40,66 +48,37 @@ export function FocusPanel({ full = false }: { full?: boolean }) {
           </Link>
         )}
       </div>
-      <div
-        className={s.timerRing}
-        style={
-          {
-            "--progress": `${focus.session && !onBreak ? Math.max(0, Math.min(100, (1 - focus.seconds / (focus.session.duration_minutes * 60)) * 100)) : 0}%`,
-          } as React.CSSProperties
-        }
-      >
-        <div>
-          <span className={s.timer}>
-            {minutes}
-            <span>:</span>
-            {remainder}
-          </span>
-          <small>
-            {onBreak
-              ? focus.seconds
-                ? "время отдохнуть"
-                : "перерыв окончен"
-              : focus.session
-                ? focus.seconds
-                  ? "время для важного"
-                  : "завершаем сессию"
-                : "одна задача за раз"}
-          </small>
-        </div>
+      <div className={u.clock}>
+        <span className={u.time}>{minutes}<span className={u.colon}>:</span>{remainder}</span>
       </div>
-      <h3>
-        {onBreak
-          ? "Сделай паузу. Ты заслужил."
-          : focus.session
-            ? title ||
-              (focus.session.task_id
-                ? `Задача №${focus.session.task_id}`
-                : "Свободный фокус")
-            : "Меньше шума. Больше дела."}
-      </h3>
-      <p className={s.muted}>
-        {onBreak
-          ? "Готов вернуться? Продолжи работу, когда захочешь."
-          : focus.session
-            ? "Ты уже сделал главное — начал."
-            : "Выдели 25 минут для того, что действительно важно."}
-      </p>
+      {(onBreak || focus.phase === "idle") && (
+        <p className={u.description}>
+          {focus.phase === "rest"
+            ? "Перерыв после завершённой сессии"
+            : onBreak ? "Рабочий таймер продолжает идти" : "Можно работать с задачей или без неё"}
+        </p>
+      )}
+      {focus.session && !onBreak && (
+        <h2 className={u.taskTitle}>
+          {title || (focus.session.task_id ? `Задача №${focus.session.task_id}` : "Свободная сессия")}
+        </h2>
+      )}
       {full && focus.phase === "idle" && (
-        <div className={s.stack}>
-          <span>Над чем поработаем?</span>
-          <strong>{focus.selectedTask?.title || "Свободная сессия"}</strong>
-          <Link className={s.secondary} to="/app/tasks?pick=focus">
+        <div className={u.taskChoice}>
+          <div>
+            <span className={u.label}>Задача для фокуса</span>
+            <strong>{focus.selectedTask?.title || "Свободная сессия"}</strong>
+          </div>
+          <Link className={u.changeTask} to="/app/tasks?pick=focus">
             Выбрать задачу из списка
           </Link>
           {focus.selectedTask && (
-            <Button quiet onClick={() => focus.chooseTask(null)}>
-              Без задачи
-            </Button>
+            <Button quiet onClick={() => focus.chooseTask(null)}>Без задачи</Button>
           )}
         </div>
       )}
       {focus.canCancel && (
-        <Button quiet disabled={focus.busy} onClick={() => void focus.cancel()}>
+        <Button quiet className={u.cancel} disabled={focus.busy} onClick={() => void focus.cancel()}>
           Отменить случайный старт
         </Button>
       )}
@@ -109,7 +88,7 @@ export function FocusPanel({ full = false }: { full?: boolean }) {
         </p>
       )}
       {onBreak ? (
-        <div className={s.stack}>
+        <div className={u.actions}>
           <Button disabled={focus.busy} onClick={focus.resume}>
             <Play size={16} />
             Продолжить работу
@@ -121,12 +100,12 @@ export function FocusPanel({ full = false }: { full?: boolean }) {
           )}
         </div>
       ) : !focus.session ? (
-        <Button disabled={focus.busy} onClick={() => focus.requestStart()}>
+        <Button className={u.start} disabled={focus.busy} onClick={() => focus.requestStart()}>
           <Play size={16} />
           Начать фокус
         </Button>
       ) : (
-        <div className={s.stack}>
+        <div className={u.actions}>
           <Button
             disabled={focus.busy || focus.seconds === 0}
             onClick={() => {
@@ -157,16 +136,15 @@ export function FocusPanel({ full = false }: { full?: boolean }) {
           )}
         </div>
       )}
-      <div className={s.focusFoot}>
-        <span className={s.dot} />
+      {focus.phase !== "idle" && <p className={u.note}>
         {focus.phase === "extra-break"
-          ? "Один дополнительный перерыв за сессию"
+          ? "Дополнительный перерыв доступен один раз за сессию. Можно вернуться к работе раньше."
           : focus.phase === "rest"
-            ? "Следующий шаг — в твоём темпе"
+            ? "После отдыха можно начать следующую сессию. Если готов вернуться сейчас, нажми «Продолжить работу»."
             : focus.session
-              ? "Сессия сохраняется при переходах"
-              : "Фокус начинается с маленького шага"}
-      </div>
+              ? "Таймер продолжит работать при переходе на другой экран. Один дополнительный перерыв на 5 минут не останавливает рабочее время."
+              : "25 минут. Перед запуском можно выбрать задачу или начать без неё."}
+      </p>}
       <Sheet
         open={!!dialog}
         onClose={() => {
@@ -258,17 +236,34 @@ export function FocusPanel({ full = false }: { full?: boolean }) {
   );
 }
 export function FocusPage() {
+  const { data } = useApp();
+  return <FocusPageContent key={data.user.id} />;
+}
+function FocusPageContent() {
+  const focus = useFocus();
+  const [docking, setDocking] = useState(false);
+  const entry = useRef<HTMLDivElement>(null);
+  function closeDocking() {
+    setDocking(false);
+    requestAnimationFrame(() => {
+      const target = entry.current?.querySelector<HTMLButtonElement>("button:not(:disabled)");
+      if (target) target.focus();
+      else entry.current?.focus();
+    });
+  }
   return (
-    <div className={s.focusPage}>
-      <Heading eyebrow="ОДНО ДЕЛО В ОДИН МОМЕНТ" title="Время для фокуса">
-        Освободи внимание для самого важного.
-      </Heading>
-      <FocusPanel full />
-      <State title="Работай в своём ритме">
-        25 минут работы, затем 5 минут отдыха. После четырёх сессий — 15 минут.
-        Во время дополнительного перерыва серверное время сессии продолжает
-        идти.
-      </State>
+    <div className={u.page}>
+      <Heading title="Время для фокуса">25 минут на одно дело</Heading>
+      {docking ? <DockingGame onClose={closeDocking} /> : <>
+        <FocusPanel full />
+        <div ref={entry} tabIndex={-1} aria-label="Мини-игра на перерыве">
+          <DockingEntry onOpen={() => setDocking(true)} />
+        </div>
+      </>}
+      {focus.phase === "idle" && <div className={u.rules}>
+        <Coffee size={20} aria-hidden="true" />
+        <p>После сессии 5 минут отдыха, после четырёх сессий — 15 минут.</p>
+      </div>}
     </div>
   );
 }

@@ -92,12 +92,12 @@ export function AccountPage() {
           <ShieldCheck />
           <span className={s.eyebrow}>БОЛЬШЕ ПРОСТРАНСТВА ДЛЯ ПЛАНОВ</span>
           <h2>
-            {data.user.is_premium ? "Твой Premium активен" : "Premium навсегда"}
+            {data.user.is_premium ? "Твой Premium активен" : "Premium"}
           </h2>
           <p>
             {data.user.is_premium
               ? "Все возможности доступны без ограничений тарифа."
-              : "Без лимитов на категории и число напоминаний на задачу. Полная история активности."}
+              : "Категории и напоминания без тарифного лимита. Доступ ко всем сохранённым событиям истории."}
           </p>
           <strong className={s.statNumber}>
             {data.user.is_premium ? "Спасибо, что с нами" : "49 ₽"}
@@ -215,7 +215,7 @@ export function AccountPage() {
       <section className={s.card}>
         <h2>Часовой пояс</h2>
         <p className={s.muted}>
-          Определяет день для задач, серий и ежедневных наград.
+          Определяет календарный день для задач и статистики.
         </p>
         <label className={s.field}>
           Часовой пояс IANA

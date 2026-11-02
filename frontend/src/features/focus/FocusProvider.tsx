@@ -12,6 +12,7 @@ import { command, actionNotice } from "../../lib/commands";
 import type { Session, FocusSnapshot, Task } from "../../lib/types";
 import { Button, Sheet } from "../../components/ui";
 import { useApp } from "../../app/context";
+import u from "./Focus.module.css";
 
 export function secondsLeft(session: Session | null, now: number) {
   if (!session) return 1500;
@@ -54,6 +55,8 @@ interface FocusValue {
   phase: Phase;
   busy: boolean;
   error: string;
+  breakId: string | null;
+  checkBreak: (expectedId: string) => Promise<boolean>;
   start: (taskId?: number) => Promise<void>;
   stop: (
     action: "completed" | "abandoned",
@@ -66,6 +69,11 @@ interface FocusValue {
   retry: () => void;
 }
 const Context = createContext<FocusValue | null>(null);
+function breakIdentity(state?: FocusSnapshot) {
+  return state?.phase_ends_at && (state.phase === "extra_break" || state.phase === "recovery_break")
+    ? `${state.phase}:${state.phase_ends_at}:${state.session?.id ?? "rest"}`
+    : null;
+}
 export const useFocus = () => {
   const value = useContext(Context);
   if (!value) throw new Error("Missing focus provider");
@@ -217,6 +225,14 @@ export function FocusProvider({ children }: { children: ReactNode }) {
         phase,
         busy: busy || query.isPending,
         error: error || (query.isError ? errorText(query.error) : ""),
+        breakId: breakIdentity(state),
+        checkBreak: async (expectedId) => {
+          const result = await query.refetch();
+          const fresh = result.data?.focus;
+          return !result.isError && !!fresh?.phase_ends_at &&
+            breakIdentity(fresh) === expectedId &&
+            Date.parse(fresh.phase_ends_at) > Date.parse(fresh.server_now) + Math.max(0, Date.now() - result.dataUpdatedAt);
+        },
         start,
         stop,
         pause,
@@ -244,23 +260,27 @@ export function FocusProvider({ children }: { children: ReactNode }) {
         }
         wide
       >
-        <p>
-          В первые 30 секунд можно отменить случайный старт.
-          Остановка сессии не уменьшает накопленный опыт.
-        </p>
-        {error && <p role="alert">{error}</p>}
-        <Button
-          disabled={busy}
-          onClick={async () => {
-            await start(confirmation?.task?.id);
-            setConfirmation(null);
-          }}
-        >
-          Начать сессию
-        </Button>
-        <Button quiet disabled={busy} onClick={() => setConfirmation(null)}>
-          Пока не начинать
-        </Button>
+        <div className={u.confirmation}>
+          <p>
+            В первые 30 секунд можно отменить случайный старт.
+            Остановка сессии не уменьшает накопленный опыт.
+          </p>
+          {error && <p role="alert">{error}</p>}
+          <div className={u.confirmationActions}>
+            <Button
+              disabled={busy}
+              onClick={async () => {
+                await start(confirmation?.task?.id);
+                setConfirmation(null);
+              }}
+            >
+              Начать сессию
+            </Button>
+            <Button quiet disabled={busy} onClick={() => setConfirmation(null)}>
+              Пока не начинать
+            </Button>
+          </div>
+        </div>
       </Sheet>
     </Context.Provider>
   );

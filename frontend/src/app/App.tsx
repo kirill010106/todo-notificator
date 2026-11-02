@@ -14,6 +14,7 @@ import {
   Routes,
   Link,
   useNavigate,
+  useLocation,
 } from "react-router-dom";
 import {
   QueryClient,
@@ -130,6 +131,11 @@ function Protected() {
   );
 }
 function Shell() {
+  const { pathname } = useLocation();
+  const pageTitle = [...links.map(([path, , title]) => [path, title]),
+    ["categories", "Категории"], ["progress", "Прогресс"],
+    ["rewards", "Магазин и награды"], ["account", "Аккаунт и настройки"],
+  ].find(([path]) => pathname === `/app/${path}`)?.[1];
   const { data, notify, refresh } = useApp();
   const focus = useFocus();
   const wallet = useShop(data.user.id);
@@ -202,7 +208,11 @@ function Shell() {
       </aside>
       <div className={s.appBody}>
         <header className={s.shellHeader}>
-          <Brand />
+          <div className={s.mobileBrand}><Brand /></div>
+          <span className={s.shellBreadcrumb}>Личный кабинет · {pageTitle}</span>
+          <Link className={s.shellAccount} to="/app/account">
+            <Settings2 size={17} /> Аккаунт и настройки
+          </Link>
         </header>
         <main id="main" className={s.content}>
           <VerificationNotice />
@@ -214,7 +224,7 @@ function Shell() {
           </a>
         </footer>
       </div>
-      {(focus.session || focus.phase === "rest") && (
+      {pathname !== "/app/focus" && (focus.session || focus.phase === "rest") && (
         <Link to="/app/focus" className={s.mobileTimer}>
           <Timer size={17} />
           <strong>

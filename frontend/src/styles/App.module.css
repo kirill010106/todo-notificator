@@ -168,9 +168,21 @@
   color: var(--muted);
 }
 .shellHeader {
-  display: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 64px;
+  padding: 0 48px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
 }
+.mobileBrand { display: none; }
+.shellAccount { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+.shellAccount:hover { color: var(--accent); }
 @media (max-width: 767px) {
+  .mobileBrand { display: block; }
+  .shellBreadcrumb, .shellAccount { display: none; }
   .shellHeader {
     display: flex;
     align-items: center;
@@ -1498,7 +1510,7 @@
     align-items: flex-start;
   }
   .heading > .button:not(.taskCreateButton) {
-    font-size: 0;
+    font-size: 15px;
     min-width: 42px;
     padding: 12px;
   }
@@ -1569,6 +1581,9 @@
     letter-spacing: 1px;
   }
   .heading > .button {
+    display: inline-flex;
+  }
+  .heading > .taskCreateButton {
     display: none;
   }
   .appFooter {
@@ -2012,12 +2027,14 @@
   gap: 16px;
 }
 .verificationBanner {
-  padding: 16px 20px;
+  position: relative;
+  padding: 16px 64px 16px 20px;
   margin-bottom: 24px;
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--surface);
 }
+.verificationDismiss { position: absolute; top: 8px; right: 8px; min-width: 44px; min-height: 44px; }
 .verificationBanner p {
   margin: 0 0 8px;
 }
@@ -2229,3 +2246,37 @@
     max-width: none;
   }
 }
+
+/* Internal screens: keep primary actions and contextual details separate. */
+.app .content { width: 100%; max-width: 1240px; margin-inline: auto; padding: 40px 48px 64px; }
+.app .heading { margin-bottom: 32px; }
+.app .heading h1 { font-size: 32px; }
+.app .heading .eyebrow { color: var(--muted); letter-spacing: .04em; }
+.app .card, .app .focusCard, .app .taskList { border-radius: 16px; box-shadow: none; }
+.app .taskRow { min-height: 88px; padding: 18px 20px; }
+.app .taskBody strong { font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.app .taskMeta { font-size: 13px; }
+.app .moreLinks { grid-template-columns: 1fr; max-width: 800px; gap: 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--surface); }
+.app .moreLinks a { border: 0; border-radius: 0; padding: 24px; min-height: 80px; }
+.app .moreLinks a + a { border-top: 1px solid var(--line); }
+.app .settingsGrid { grid-template-columns: 1fr; }
+.settingsDisclosure summary { cursor: pointer; min-height: 44px; font-size: 18px; font-weight: 600; padding: 10px 0; }
+.settingsDisclosure[open] summary { margin-bottom: 20px; }
+.app .focusFull { max-width: 720px; margin-inline: auto; }
+.app .focusFull .timerRing { border: 1px solid var(--line); background: var(--surface-alt); border-radius: 16px; }
+.app .focusFull .timerRing::before { display: none; }
+.app .focusFoot { line-height: 1.5; }
+.app .cardGrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+:is(.sheet, .modal) { border-radius: 20px; max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; }
+@media (max-width: 767px) {
+ .app .content { padding: 28px 20px 176px; }
+ .app .heading h1 { font-size: 28px; }
+ .app .taskRow { padding: 14px 8px; gap: 4px; }
+ .app .taskBody strong { font-size: 15px; }
+ .app .taskMeta { gap: 8px; }
+ .app .card, .app .focusCard { padding: 20px; }
+ .app .moreLinks a { padding: 20px; }
+ :is(.sheet, .modal) { padding: 20px; max-height: calc(100dvh - 16px); }
+}
+
+.app .focusFull .timerRing > div { background: transparent; border-radius: 0; }

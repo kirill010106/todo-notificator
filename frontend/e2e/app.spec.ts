@@ -30,6 +30,8 @@ for (const width of [360, 768, 1440]) {
     await expect(
       page.getByRole("heading", { name: "Время для фокуса" }),
     ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Начать фокус", exact: true })).toBeInViewport();
+    await expect(page.locator("html")).toHaveJSProperty("scrollWidth", width);
     await page.screenshot({
       path: `test-results/focus-${width}.png`,
       fullPage: true,
@@ -49,6 +51,11 @@ for (const width of [360, 768, 1440]) {
       fullPage: true,
       animations: "disabled",
     });
+    await page.goto("/app/focus");
+    await expect(page.getByRole("button", { name: "Начать фокус", exact: true })).toBeInViewport();
+    await page.evaluate(() => { document.documentElement.dataset.accent = "violet"; });
+    await expect(page.locator("html")).toHaveJSProperty("scrollWidth", width);
+    await page.screenshot({ path: `test-results/focus-dark-${width}.png`, fullPage: true, animations: "disabled" });
   });
 }
 test("failed finish preserves the active session", async ({ page }) => {
@@ -409,11 +416,7 @@ test("shop purchase requires confirmation and is restored from server", async ({
   ).toBeVisible();
   await page.getByRole("button", { name: "Применить", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-accent", "ocean");
-  await page.getByRole("button", { name: "Купить · 30 монет" }).click();
-  await page.getByRole("button", { name: "Подтвердить · 30 монет" }).click();
-  await expect(page.getByRole("dialog").getByRole("alert")).toContainText(
-    "Не хватает монет",
-  );
+  await expect(page.getByRole("button", { name: "Купить · 30 монет" })).toBeDisabled();
 });
 test("account plan and logout are reachable through More on mobile", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
@@ -421,7 +424,7 @@ test("account plan and logout are reachable through More on mobile", async ({ pa
   await page.goto("/app/today");
   await page.getByRole("link", { name: "Ещё", exact: true }).last().click();
   await page.getByRole("link", { name: "Аккаунт и настройки", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Premium навсегда" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Premium", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Выйти из аккаунта", exact: true }).click();
   await page.getByRole("button", { name: "Выйти", exact: true }).click();
   await expect(page).toHaveURL(/login/);

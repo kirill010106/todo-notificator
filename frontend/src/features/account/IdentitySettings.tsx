@@ -29,7 +29,9 @@ function SettingsForm({
   };
   return (
     <form className={s.card} onSubmit={(e) => void submit(e)}>
-      <h2>{title}</h2>
+      <details className={s.settingsDisclosure}>
+      <summary>{title}</summary>
+      <h2 className={s.srOnly}>{title}</h2>
       <fieldset disabled={busy} className={s.identityFields}>
         {children}
         {error && (
@@ -39,6 +41,7 @@ function SettingsForm({
         )}
         <Button disabled={busy}>{busy ? "Сохраняем…" : "Сохранить"}</Button>
       </fieldset>
+      </details>
     </form>
   );
 }

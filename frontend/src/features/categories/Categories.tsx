@@ -6,6 +6,7 @@ import { api, errorText, json } from "../../lib/api";
 import type { Category } from "../../lib/types";
 import { Button, Heading, Sheet, State } from "../../components/ui";
 import s from "../../styles/App.module.css";
+import u from "../../styles/Secondary.module.css";
 
 export function CategoriesPage() {
   const { data, refresh, notify } = useApp();
@@ -15,6 +16,7 @@ export function CategoriesPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [deleting, setDeleting] = useState<Category | null>(null);
+  const limitReached = data.user.categories_limit >= 0 && data.categories.length >= data.user.categories_limit;
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
     setBusy(true);
@@ -34,12 +36,14 @@ export function CategoriesPage() {
     }
   };
   return (
-    <>
+    <div className={u.page}>
+      <Link className={u.back} to="/app/more">← Ещё</Link>
       <Heading
-        eyebrow="ПОРЯДОК В ДЕТАЛЯХ"
         title="Категории"
         action={
           <Button
+            disabled={limitReached}
+            aria-describedby={limitReached ? "category-limit" : undefined}
             onClick={() => {
               setEditing(null);
               setName("");
@@ -52,16 +56,17 @@ export function CategoriesPage() {
           </Button>
         }
       >
-        Раздели дела по направлениям. Использовано {
-          data.categories.length
-        } из{" "}
-        {data.user.categories_limit === -1 ? "∞" : data.user.categories_limit}.
+        Группируй задачи по темам.
       </Heading>
-      <div className={s.cardGrid}>
+      <p id="category-limit" className={u.limit}>
+        Использовано {data.categories.length}{data.user.categories_limit === -1 ? " категорий, без тарифного лимита." : ` из ${data.user.categories_limit} категорий.`}
+        {limitReached && <> Удали ненужную категорию или <Link to="/app/account">подключи Premium</Link>.</>}
+      </p>
+      <div className={u.categories}>
         {data.categories.map((category) => (
           <section key={category.id} className={s.card}>
             <Folder className={s.green} />
-            <h2>
+            <h2 className={u.categoryName}>
               <Link to={`/app/tasks?category=${category.id}`}>
                 {category.name}
               </Link>
@@ -94,7 +99,7 @@ export function CategoriesPage() {
         ))}
       </div>
       {!data.categories.length && (
-        <State title="У каждого дела будет своё место">
+        <State title="Категорий пока нет">
           Создай первую категорию: например, «Личное» или «Работа».
         </State>
       )}
@@ -159,6 +164,6 @@ export function CategoriesPage() {
           </Button>
         </div>
       </Sheet>
-    </>
+    </div>
   );
 }

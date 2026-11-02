@@ -8,6 +8,7 @@ import { useApp } from "../../app/context";
 import { Button, Heading, State } from "../../components/ui";
 import { dateLabel } from "../../lib/tasks";
 import s from "../../styles/App.module.css";
+import u from "../../styles/Secondary.module.css";
 
 export function ProgressPage() {
   const { data } = useApp();
@@ -32,9 +33,9 @@ export function ProgressPage() {
       (filter === "all" || (filter === "unlocked" ? item.unlocked : !item.unlocked)),
   ) || [];
   return (
-    <>
+    <div className={u.page}>
+      <Link className={u.back} to="/app/more">← Ещё</Link>
       <Heading
-        eyebrow="КАЖДЫЙ ШАГ ИМЕЕТ ЗНАЧЕНИЕ"
         title="Твой прогресс"
         action={
           <Link className={s.secondary} to="/app/rewards">
@@ -43,8 +44,9 @@ export function ProgressPage() {
           </Link>
         }
       >
-        Замечай то, что уже получилось.
+        Выполненные задачи, сессии фокуса и достижения.
       </Heading>
+      <section className={u.overview}>
       <div className={s.statsGrid}>
         {[
           [Award, "Уровень", profile?.level],
@@ -77,19 +79,20 @@ export function ProgressPage() {
             />
           </div>
           <p className={s.muted}>
-            За первое завершение задачи — 10 XP, за засчитанную сессию — 20 XP.
+            Первое завершение задачи приносит 10 XP, засчитанная сессия фокуса 20 XP.
           </p>
           <p className={s.muted}>
             {profile.level >= 100 ? "Максимальный уровень" : `${profile.current_level_xp} / ${profile.next_level_xp} XP до следующего уровня`}
           </p>
         </section>
       )}
-      <section>
+      </section>
+      <section className={u.panel}>
         <div className={s.sectionTitle}>
           <h2>Коллекция достижений</h2>
           <span className={s.count}>{profile?.unlocked_count ?? "—"}</span>
         </div>
-        <div className={s.tabs}>
+        <div className={`${s.tabs} ${u.tabs}`} aria-label="Фильтр достижений">
           {[
             ["all", "Все"],
             ["unlocked", "Полученные"],
@@ -98,6 +101,7 @@ export function ProgressPage() {
           ].map(([key, title]) => (
             <button
               className={filter === key ? s.tabActive : ""}
+              aria-pressed={filter === key}
               onClick={() => setFilter(key)}
               key={key}
             >
@@ -138,7 +142,7 @@ export function ProgressPage() {
           </div>
         )}
       </section>
-      <section>
+      <section className={u.panel}>
         <div className={s.sectionTitle}>
           <h2>История активности</h2>
         </div>
@@ -164,7 +168,7 @@ export function ProgressPage() {
             ))}
           </div>
         ) : (
-          <State title="История начинается с первого шага" />
+          <State title="Сохранённых событий пока нет" />
         )}
         {data.user.is_premium ? (
           <div className={s.pagination}>
@@ -185,11 +189,12 @@ export function ProgressPage() {
           </div>
         ) : (
           <p className={s.muted}>
-            В бесплатном тарифе доступны 5 последних событий.
+            В бесплатном тарифе доступны до 5 последних сохранённых событий.
           </p>
         )}
+        <p className={u.footnote}>В журнал могут попасть не все события.</p>
       </section>
-    </>
+    </div>
   );
 }
 const actions: Record<string, string> = {

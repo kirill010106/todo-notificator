@@ -120,6 +120,7 @@ test("profile name, email and password can be changed independently", async ({
 }) => {
   const account = await accountFixture(page, true);
   await page.goto("/app/account");
+  await page.locator("summary").filter({ hasText: "Отображаемое имя" }).click();
   const name = page
     .getByRole("heading", { name: "Отображаемое имя", exact: true })
     .locator("..");
@@ -127,8 +128,10 @@ test("profile name, email and password can be changed independently", async ({
   await name.getByRole("button", { name: "Сохранить", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Имя сохранено.");
   await page.reload();
+  await page.locator("summary").filter({ hasText: "Отображаемое имя" }).click();
   await expect(name.getByLabel("Имя", { exact: true })).toHaveValue("Новое имя");
   expect(account.getUser().timezone).toBe("Europe/Moscow");
+  await page.locator("summary").filter({ hasText: "Сменить почту" }).click();
   const email = page
     .getByRole("heading", { name: "Сменить почту" })
     .locator("..");
@@ -141,6 +144,7 @@ test("profile name, email and password can be changed independently", async ({
   await expect(
     page.getByRole("complementary", { name: "Подтверждение почты" }),
   ).toBeVisible();
+  await page.locator("summary").filter({ hasText: "Сменить пароль" }).click();
   const password = page
     .getByRole("heading", { name: "Сменить пароль" })
     .locator("..");
@@ -246,3 +250,33 @@ test("expired recovery links offer a new email", async ({ page }) => {
   await page.getByRole("link", { name: "Запросить новое письмо" }).click();
   await expect(page.getByLabel("Email")).toBeVisible();
 });
+
+for (const width of [390, 1920]) {
+  test(`verification banner dismissal persists for the current account and email at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    const account = await accountFixture(page);
+    await page.goto("/app/focus");
+    const banner = page.getByRole("complementary", { name: "Подтверждение почты" });
+    await expect(banner).toBeVisible();
+    await page.screenshot({ path: `test-results/verification-banner-${width}.png`, fullPage: true });
+    await banner.getByRole("button", { name: "Скрыть напоминание о подтверждении почты" }).click();
+    await expect(banner).not.toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Время для фокуса" })).toBeVisible();
+    await expect(banner).not.toBeVisible();
+    await page.goto("/app/account");
+    await expect(page.getByText("Подтверди email, чтобы получать напоминания.", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Отправить письмо ещё раз", exact: true })).toBeVisible();
+    account.getUser().email = "new@example.com";
+    await page.reload();
+    await expect(banner).toBeVisible();
+    account.getUser().email = "kirill@example.com";
+    account.getUser().id = 2;
+    await page.reload();
+    await expect(banner).toBeVisible();
+    account.getUser().id = 1;
+    await page.reload();
+    await expect(page.getByText("Подтверди email, чтобы получать напоминания.", { exact: true })).toBeVisible();
+    await expect(banner).not.toBeVisible();
+  });
+}

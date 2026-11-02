@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useState } from "react";
 import { Gift, Plus, Sparkles, Trash2 } from "lucide-react";
 import { useApp } from "../../app/context";
@@ -6,6 +7,7 @@ import { readLegacyRewards } from "../../lib/rewards";
 import { Button, Heading, Sheet, State } from "../../components/ui";
 import { errorText } from "../../lib/api";
 import s from "../../styles/App.module.css";
+import u from "../../styles/Secondary.module.css";
 export function RewardsPage() {
   const { data, notify, refresh } = useApp();
   const query = useShop(data.user.id);
@@ -39,9 +41,9 @@ export function RewardsPage() {
     }
   };
   return (
-    <>
+    <div className={u.page}>
+      <Link className={u.back} to="/app/more">← Ещё</Link>
       <Heading
-        eyebrow="ЗАМЕЧАЙ МАЛЕНЬКИЕ ПОБЕДЫ"
         title="Магазин и награды"
         action={
           <Button onClick={() => setOpen(true)}>
@@ -50,7 +52,7 @@ export function RewardsPage() {
           </Button>
         }
       >
-        Выбирай, что порадует тебя за проделанную работу.
+        Трать монеты на личные награды, оформление и звуки.
       </Heading>
       {query.isPending ? (
         <State title="Загружаем магазин…" loading />
@@ -77,11 +79,7 @@ export function RewardsPage() {
               +10 за засчитанную сессию фокуса
             </p>
           </div>
-          <p className={s.notice}>
-            Баланс и покупки хранятся на сервере и доступны на твоих
-            устройствах. Начальный баланс — 50 монет. Старые локальные значения
-            сохранены в браузере для справки.
-          </p>
+          <p className={u.footnote}>Начальный баланс: 50 монет. Баланс и покупки доступны на твоих устройствах.</p>
           {!wallet?.imported && legacy.available && (
             <div className={s.notice}>
               <p>На этом устройстве найдены старые личные награды или оформление. Монеты и бустеры не переносятся.</p>
@@ -115,15 +113,16 @@ export function RewardsPage() {
           <div className={s.sectionTitle}>
             <h2>Личные награды</h2>
           </div>
-          <div className={s.cardGrid}>
+          <div className={`${s.cardGrid} ${u.rewardGrid}`}>
             {wallet?.customRewards.map((reward) => (
               <article className={s.card} key={reward.id}>
                 <Gift className={s.green} />
                 <h3>{reward.title}</h3>
                 <p>{reward.price} монет</p>
+                {(wallet?.coins ?? 0) < reward.price && <p className={u.shortfall}>Не хватает {reward.price - (wallet?.coins ?? 0)} монет</p>}
                 <div className={s.row}>
                   <Button
-                    disabled={busy}
+                    disabled={busy || (wallet?.coins ?? 0) < reward.price}
                     onClick={() => {
                       setError("");
                       setPurchase({
@@ -164,7 +163,7 @@ export function RewardsPage() {
           <div className={s.sectionTitle}>
             <h2>Оформление и звуки</h2>
           </div>
-          <div className={s.cardGrid}>
+          <div className={`${s.cardGrid} ${u.rewardGrid}`}>
             {query.data?.catalog.map((item) => {
               const owned = wallet?.ownedItems.includes(item.id);
               const equipped =
@@ -188,7 +187,7 @@ export function RewardsPage() {
                       </Button>
                     ) : (
                       <Button
-                        disabled={busy}
+                        disabled={busy || (wallet?.coins ?? 0) < item.price}
                         onClick={() => {
                           setError("");
                           setPurchase({
@@ -295,7 +294,7 @@ export function RewardsPage() {
         onClose={() => {
           if (!busy) setOpen(false);
         }}
-        title="Твоя маленькая награда"
+        title="Новая личная награда"
         wide
       >
         <form
@@ -345,6 +344,6 @@ export function RewardsPage() {
           <Button disabled={busy}>Добавить награду</Button>
         </form>
       </Sheet>
-    </>
+    </div>
   );
 }

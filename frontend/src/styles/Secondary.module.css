@@ -1,0 +1,28 @@
+.page { display: flex; flex-direction: column; gap: 24px; min-width: 0; max-width: 1040px; width: 100%; margin-inline: auto; }
+.back { display: inline-flex; align-items: center; align-self: flex-start; min-height: 44px; color: var(--accent); }
+.page > :global(*) { min-width: 0; }
+.limit, .footnote { color: var(--muted); font-size: 14px; line-height: 1.6; }
+.limit a { color: var(--accent); text-decoration: underline; }
+.categories { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.page .categories > section { flex-direction: row; display: flex; align-items: center; gap: 16px; padding: 20px 24px; border: 0; border-radius: 0; margin: 0; box-shadow: none; }
+.page .categories > section + section { border-top: 1px solid var(--line); }
+.categoryName { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.categoryName a { display: flex; align-items: center; min-height: 44px; }
+.overview, .panel { padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.overview > div > div, .overview > section { border: 0; box-shadow: none; }
+.overview > section { margin-top: 16px; }
+.tabs { flex-wrap: wrap; gap: 8px !important; }
+.tabs button { min-height: 44px; padding: 10px 16px !important; border-radius: 8px; }
+.tabs button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.rewardGrid > article { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.rewardGrid > article > div:last-child { margin-top: auto; width: 100%; }
+.shortfall { color: var(--danger); font-size: 14px; }
+@media (max-width: 767px) {
+ .page { gap: 20px; }
+ .page .categories > section { flex-direction: row; flex-wrap: wrap; padding: 16px; gap: 12px; }
+ .categories > section > div { flex-basis: 100%; justify-content: flex-end; }
+ .overview, .panel { padding: 18px; }
+}
+
+.page > header > button { display: inline-flex; font-size: 15px; min-height: 44px; padding: 12px 20px; }
+@media (max-width: 767px) { .page > header > button { width: 100%; } }
