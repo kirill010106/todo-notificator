@@ -9,6 +9,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, errorText } from "../../lib/api";
 import { command, actionNotice } from "../../lib/commands";
+import { playSecretSound } from "../../lib/sound";
 import type { Session, FocusSnapshot, Task } from "../../lib/types";
 import { Button, Sheet } from "../../components/ui";
 import { useApp } from "../../app/context";
@@ -143,6 +144,8 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     await client.cancelQueries({ queryKey: ["focus"] });
     try {
       const result = await command(data.user.id, path, body);
+      if (path.endsWith("/stop") && (body as { action?: string } | undefined)?.action === "abandoned")
+        playSecretSound(data.user.id);
       client.setQueryData(["focus"], { focus: result.focus });
       setNow(Date.now());
       if (result.result?.pomodoro_counted && session)

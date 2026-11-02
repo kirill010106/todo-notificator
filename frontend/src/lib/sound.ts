@@ -1,3 +1,16 @@
+import momSound from "../assets/oh-my-mom-is-here.mp3";
+
+export const secretSoundKey = (userId: number) => `todo:secret-sound:${userId}`;
+
+export function playSecretSound(userId: number) {
+  if (localStorage.getItem(secretSoundKey(userId)) !== "1" || localStorage.getItem("sound_enabled") === "0") return;
+  try {
+    void new Audio(momSound).play().catch(() => {});
+  } catch {
+    // Audio is optional when the browser blocks playback.
+  }
+}
+
 export function chime() {
   if (localStorage.getItem("sound_enabled") === "0") return;
   try {

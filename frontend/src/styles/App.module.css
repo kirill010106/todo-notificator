@@ -325,6 +325,15 @@
   background: var(--accent);
   color: var(--surface);
 }
+
+.secretHeading {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+}
 .button:hover:not(:disabled) {
   filter: brightness(1.08);
   transform: translateY(-1px);

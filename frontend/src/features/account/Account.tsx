@@ -15,6 +15,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { api, endSession, errorText, json, refreshAccess } from "../../lib/api";
 import { useApp } from "../../app/context";
 import { Button, Heading, Sheet } from "../../components/ui";
+import { secretSoundKey } from "../../lib/sound";
 import s from "../../styles/App.module.css";
 
 export function setTheme(theme: string) {
@@ -36,6 +37,9 @@ export function AccountPage() {
   const [sound, setSound] = useState(
     localStorage.getItem("sound_enabled") !== "0",
   );
+  const [secretClicks, setSecretClicks] = useState(0);
+  const [secretCode, setSecretCode] = useState("");
+  const [secretSound, setSecretSound] = useState(localStorage.getItem(secretSoundKey(data.user.id)) === "1");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [logout, setLogout] = useState(false);
@@ -194,7 +198,7 @@ export function AccountPage() {
         </section>
         <section className={s.card}>
           <Volume2 className={s.green} />
-          <h2>Звуки</h2>
+          <h2><button type="button" className={s.secretHeading} onClick={() => setSecretClicks((count) => count + 1)}>Звуки</button></h2>
           <p className={s.muted}>Небольшой сигнал, когда дело сделано.</p>
           <label className={s.row}>
             <input
@@ -210,6 +214,26 @@ export function AccountPage() {
             />
             Звук завершения
           </label>
+          {secretClicks >= 5 && !secretSound && (
+            <form onSubmit={(event) => {
+              event.preventDefault();
+              if (secretCode.trim().toLowerCase() === "minecraft") {
+                localStorage.setItem(secretSoundKey(data.user.id), "1");
+                setSecretSound(true);
+                setSecretCode("");
+              }
+            }}>
+              <label className={s.field}>Секретный код<input value={secretCode} onChange={(event) => setSecretCode(event.target.value)} /></label>
+              <Button quiet type="submit">Активировать</Button>
+            </form>
+          )}
+          {secretSound && <label className={s.row}>
+            <input type="checkbox" checked onChange={() => {
+              localStorage.removeItem(secretSoundKey(data.user.id));
+              setSecretSound(false);
+              setSecretClicks(0);
+            }} /> Секретный звук
+          </label>}
         </section>
       </div>
       <section className={s.card}>

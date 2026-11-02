@@ -12,6 +12,8 @@ import { FocusProvider, FocusPanel, useFocus } from "./Focus";
 import { api, ApiError } from "../../lib/api";
 import { useApp } from "../../app/context";
 import type { Session, FocusSnapshot } from "../../lib/types";
+import { playSecretSound } from "../../lib/sound";
+vi.mock("../../lib/sound", () => ({ playSecretSound: vi.fn() }));
 vi.mock("../../app/context", () => ({ useApp: vi.fn() }));
 vi.mock("../../lib/api", async (original) => ({
   ...(await original<typeof import("../../lib/api")>()),
@@ -31,6 +33,7 @@ function Probe() {
 }
 function setup(elapsed?: number, failStop = false, count = 0) {
   vi.mocked(api).mockReset();
+  vi.mocked(playSecretSound).mockClear();
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-10-14T12:00:00Z"));
   let session: Session | null =
@@ -191,6 +194,17 @@ describe("server Pomodoro flow", () => {
       screen.getByRole("heading", { name: "Нужна передышка?" }),
     ).toBeVisible();
   });
+  for (const fail of [false, true])
+    it(`plays the secret sound only after a successful interruption (failure: ${fail})`, async () => {
+      const { mount } = setup(60, fail);
+      mount();
+      fireEvent.click(screen.getByRole("button", { name: "Закончить" }));
+      fireEvent.click(screen.getByRole("button", { name: "Нет, хочу прерваться" }));
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Остановить сессию" }));
+      });
+      expect(playSecretSound).toHaveBeenCalledTimes(fail ? 0 : 1);
+    });
   for (const count of [0, 3])
     it(`uses the server recovery break after session ${count + 1}`, async () => {
       const { mount } = setup(1499, false, count);
@@ -208,6 +222,7 @@ describe("server Pomodoro flow", () => {
           body: JSON.stringify({ action: "completed", finish_task: false }),
         }),
       );
+      expect(playSecretSound).not.toHaveBeenCalled();
     });
   it("does not retry failed automatic completion in a loop", async () => {
     const { mount } = setup(1499, true);

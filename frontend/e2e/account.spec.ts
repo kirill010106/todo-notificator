@@ -1,6 +1,24 @@
 import { test, expect, type Page } from "@playwright/test";
 import { fixture } from "./fixtures";
 
+test("secret sound can be activated and disabled", async ({ page }) => {
+  await accountFixture(page);
+  await page.goto("/app/account");
+  const heading = page.getByRole("button", { name: "Звуки", exact: true });
+  for (let i = 0; i < 5; i++) await heading.click();
+  await page.getByLabel("Секретный код").fill("wrong");
+  await page.getByRole("button", { name: "Активировать" }).click();
+  await expect(page.getByLabel("Секретный звук")).toHaveCount(0);
+  await page.getByLabel("Секретный код").fill("minecraft");
+  await page.getByRole("button", { name: "Активировать" }).click();
+  await expect(page.getByLabel("Секретный звук")).toBeChecked();
+  await page.reload();
+  await expect(page.getByLabel("Секретный звук")).toBeChecked();
+  await page.getByLabel("Секретный звук").uncheck();
+  await page.reload();
+  await expect(page.getByLabel("Секретный звук")).toHaveCount(0);
+});
+
 async function accountFixture(
   page: Page,
   initiallyVerified = false,
