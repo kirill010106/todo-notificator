@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Crosshair, Orbit, Pause, RotateCcw, ArrowLeft } from "lucide-react";
 import { Button } from "../../../components/ui";
 import { useFocus } from "../FocusProvider";
-import { advance, canCapture, createFlight, PHYSICS, ROUTES, speed } from "./physics";
+import { advance, brakingPoint, createFlight, PHYSICS, ROUTES, speed } from "./physics";
+import { approachGuidance } from "./guidance";
+import { generateRoute } from "./generator";
 import s from "./Docking.module.css";
 
 const controls: Record<string, [number, number]> = {
@@ -46,7 +48,9 @@ export function DockingGame({ onClose }: { onClose: () => void }) {
   const desktop = useDesktop();
   const [breakId] = useState(focus.breakId);
   const [routeIndex, setRouteIndex] = useState(0);
-  const route = ROUTES[routeIndex];
+  const [seed, setSeed] = useState(1);
+  const generated = useMemo(() => generateRoute(seed), [seed]);
+  const route = routeIndex === ROUTES.length ? generated : ROUTES[routeIndex];
   const [flight, setFlight] = useState(() => createFlight(route));
   const flightRef = useRef(flight);
   const [status, setStatus] = useState<"ready" | "running" | "paused" | "success" | "ended">("ready");
@@ -143,9 +147,10 @@ export function DockingGame({ onClose }: { onClose: () => void }) {
       if (alive.current) setChecking(false);
     }
   }
-  function reset(index = routeIndex) {
+  function reset(index = routeIndex, nextSeed = seed) {
     keys.current.clear();
-    const initial = createFlight(ROUTES[index]);
+    const initial = createFlight(index === ROUTES.length ? generateRoute(nextSeed) : ROUTES[index]);
+    setSeed(nextSeed);
     flightRef.current = initial;
     setFlight(initial);
     setRouteIndex(index);
@@ -153,8 +158,10 @@ export function DockingGame({ onClose }: { onClose: () => void }) {
     setStatus("ready");
   }
   const velocity = speed(flight);
-  const guidance = velocity > PHYSICS.dockSpeed ? "Снизь скорость" : canCapture(flight, route)
-    ? "Удерживай положение" : "Скорость подходит";
+  const stopPoint = brakingPoint(flight);
+  const stopDistance = velocity * velocity / (2 * PHYSICS.acceleration);
+  const approach = approachGuidance(flight, route);
+  const capturePercent = Math.min(100, Math.round(flight.capture / PHYSICS.captureSeconds * 100));
   const input = [...keys.current].map(key => controls[key]).filter(Boolean);
   const tx = Math.sign(input.reduce((sum, v) => sum + v[0], 0));
   const ty = Math.sign(input.reduce((sum, v) => sum + v[1], 0));
@@ -175,6 +182,7 @@ export function DockingGame({ onClose }: { onClose: () => void }) {
         <span>МАНЁВР <strong data-testid="flight-time">{clock(flight.time)}.{Math.floor(flight.time * 10) % 10}</strong></span>
         <span>КАСАНИЯ <strong>{flight.hits}</strong></span>
         <span>СКОРОСТЬ <strong>{velocity.toFixed(0)} <small>ед/с</small></strong></span>
+        <span>ДО ЗАХВАТА <strong>{Math.ceil(approach.distance)} <small>ед</small></strong></span>
       </div>
       <div ref={board} className={s.board} tabIndex={0} role="group" aria-label="Поле стыковки. Стрелки или WASD — тяга, Escape — пауза"
         onBlur={event => {
@@ -214,6 +222,10 @@ export function DockingGame({ onClose }: { onClose: () => void }) {
             <circle r="37" fill="none" stroke="#a8f5dc" strokeWidth="3" strokeDasharray={`${Math.min(1, flight.capture / PHYSICS.captureSeconds) * 232} 232`} transform="rotate(-90)" />
             <text y="-62" textAnchor="middle" className={s.svgLabel}>УЗЕЛ 07</text>
           </g>
+          {status === "running" && velocity > 5 && <g stroke="#f5d887" opacity=".65" fill="none">
+            <line x1={flight.x} y1={flight.y} x2={stopPoint.x} y2={stopPoint.y} strokeDasharray="4 5" />
+            <circle cx={stopPoint.x} cy={stopPoint.y} r="7" />
+          </g>}
           <g className={success ? s.locked : undefined} transform={`translate(${success ? route.dock.x : flight.x} ${success ? route.dock.y : flight.y})`}>
             {velocity > 2 && !success && <line className={s.trail} x2={-flight.vx * .35} y2={-flight.vy * .35} stroke="#83c7d7" strokeWidth="2" opacity=".25" />}
             {velocity > 1 && !success && <line x2={flight.vx * .55} y2={flight.vy * .55} stroke="#f5d887" strokeWidth="1.5" markerEnd="url(#velocity-tip)" />}
@@ -234,11 +246,22 @@ export function DockingGame({ onClose }: { onClose: () => void }) {
           <h3>{success ? "Стыковка завершена" : ended ? "Манёвр остановлен" : status === "ready" ? "Подготовка к стыковке" : "Манёвр на паузе"}</h3>
           {success ? <p>{route.title} · {flight.time.toFixed(1)} с · Касаний: {flight.hits}</p> :
             <p>{instruction || "Подведи зонд к узлу и удерживай небольшую скорость. Магнитный замок завершит стыковку."}</p>}
-          {status === "ready" && !ended && <div className={s.routes} role="group" aria-label="Маршрут">
+          {status === "ready" && !ended && <><div className={s.routes} role="group" aria-label="Маршрут">
             {ROUTES.map((item, i) => <button key={item.title} aria-pressed={i === routeIndex} onClick={() => reset(i)} disabled={checking}>
               <span>0{i + 1}</span>{item.title}
             </button>)}
-          </div>}
+            <button aria-pressed={routeIndex === ROUTES.length} disabled={checking}
+              onClick={() => reset(ROUTES.length)}><span>04</span>Случайный сектор</button>
+          </div>
+          {routeIndex === ROUTES.length && <form className={s.seed} onSubmit={event => {
+            event.preventDefault();
+            const value = Number(new FormData(event.currentTarget).get("seed"));
+            if (Number.isInteger(value) && value >= 0 && value <= 4294967295) reset(ROUTES.length, value);
+          }}>
+            <label>Seed <input key={seed} name="seed" type="number" required min="0" max="4294967295" step="1" defaultValue={seed} disabled={checking} /></label>
+            <Button quiet disabled={checking} type="submit">Открыть сектор</Button>
+            <Button quiet disabled={checking} type="button" onClick={() => reset(ROUTES.length, crypto.getRandomValues(new Uint32Array(1))[0])}>Новый сектор</Button>
+          </form>}</>}
           {!ended && !success && <Button disabled={checking || !desktop || focus.busy} onClick={() => void start()}>
             {checking ? "Проверяем перерыв…" : status === "ready" ? "Начать манёвр" : "Продолжить манёвр"}
           </Button>}
@@ -250,8 +273,13 @@ export function DockingGame({ onClose }: { onClose: () => void }) {
         </div>}
       </div>
       <div className={s.footer}>
-        <div><strong role="status">{ended ? "Игра недоступна: перерыв завершён или изменился" : status === "running" ? guidance : success ? "Аппарат закреплён" : instruction || route.description}</strong>
-          <p><kbd>↑ ↓ ← →</kbd> / <kbd>W A S D</kbd> — тяга. Обратная тяга — торможение. <kbd>Esc</kbd> — пауза.</p></div>
+        <div><strong role="status">{ended ? "Игра недоступна: перерыв завершён или изменился" : status === "running" ? approach.message : success ? "Аппарат закреплён" : instruction || route.description}</strong>
+          <div className={s.capture}>
+            <progress aria-label="Фиксация зонда" value={capturePercent} max={100} />
+            <span>{success ? "Замок закрыт" : `Фиксация: ${capturePercent}% · удержание ${PHYSICS.captureSeconds} с`}</span>
+          </div>
+          <p><kbd>↑ ↓ ← →</kbd> / <kbd>W A S D</kbd> — тяга. Обратная тяга — торможение. <kbd>Esc</kbd> — пауза.</p>
+          <p>Тормозной путь: {stopDistance.toFixed(0)} ед. Пунктир — остановка при полной обратной тяге без столкновений.</p></div>
         {!ended && <div className={s.actions}>
           {status === "running" && <Button quiet onClick={() => pause("Манёвр на паузе.")}><Pause size={16} /> Пауза</Button>}
           <Button quiet disabled={checking} onClick={() => reset()}><RotateCcw size={16} /> Начать заново</Button>

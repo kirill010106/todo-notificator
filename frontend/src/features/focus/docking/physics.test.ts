@@ -1,9 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { advance, canCapture, createFlight, PHYSICS, ROUTES, speed, type Route } from "./physics";
+import { advance, brakingPoint, canCapture, createFlight, PHYSICS, ROUTES, speed, type Route } from "./physics";
 
 const empty: Route = { title: "test", description: "", start: { x: 200, y: 300 }, dock: { x: 800, y: 300 }, obstacles: [] };
 const coast = { x: 0, y: 0 };
 describe("docking physics", () => {
+  it("predicts the stopping point for stationary, axial and diagonal motion", () => {
+    const initial = createFlight(empty);
+    expect(brakingPoint(initial)).toEqual(empty.start);
+    const moving = { ...initial, vx: -48, vy: 64 };
+    const predicted = brakingPoint(moving);
+    const stopped = advance(moving, { x: .6, y: -.8 }, 1, empty);
+    expect(predicted.x).toBeCloseTo(176);
+    expect(predicted.y).toBeCloseTo(332);
+    expect(Math.hypot(stopped.x - predicted.x, stopped.y - predicted.y)).toBeLessThan(.4);
+    expect(brakingPoint({ ...initial, vx: 80 }).x).toBeCloseTo(240);
+  });
   it("accelerates, coasts and reverses with opposite thrust", () => {
     const moving = advance(createFlight(empty), { x: 1, y: 0 }, 1, empty);
     expect(moving.vx).toBeCloseTo(80);

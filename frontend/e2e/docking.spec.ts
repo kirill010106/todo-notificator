@@ -108,6 +108,56 @@ test("blocks an expired break between preparation and launch", async ({ page }) 
   await expect(page.getByTestId("flight-time")).toHaveText("0:00.0");
 });
 
+test("opens a generated seed and preserves it when restarting", async ({ page }, testInfo) => {
+  await breakPage(page);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openGame(page);
+  await page.getByRole("button", { name: /Случайный сектор/ }).click();
+  await page.getByLabel("Seed", { exact: true }).fill("42");
+  await page.getByRole("button", { name: "Открыть сектор" }).click();
+  await expect(page.getByText("Сектор #42", { exact: true })).toBeVisible();
+  const scene = await board(page).locator(":scope > svg").innerHTML();
+  await page.getByRole("region", { name: "Стыковка", exact: true }).screenshot({ path: testInfo.outputPath("generated-42.png") });
+  await page.getByRole("button", { name: "Начать манёвр", exact: true }).click();
+  await expect(board(page)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Начать заново" }).click();
+  await expect(page.getByLabel("Seed", { exact: true })).toHaveValue("42");
+  expect(await board(page).locator(":scope > svg").innerHTML()).toBe(scene);
+  await page.getByRole("button", { name: "Новый сектор" }).click();
+  const seed = await page.getByLabel("Seed", { exact: true }).inputValue();
+  await expect(page.getByText(`Сектор #${seed}`, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /Прямой подход/ }).click();
+  await expect(page.getByLabel("Seed", { exact: true })).toHaveCount(0);
+});
+
+test("visibility loss freezes flight and capture until explicit revalidation", async ({ page }) => {
+  await breakPage(page);
+  await startGame(page);
+  await page.keyboard.down("KeyD");
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(page.getByRole("heading", { name: "Манёвр на паузе" })).toBeVisible();
+  const time = await page.getByTestId("flight-time").textContent();
+  const progress = await page.getByRole("progressbar", { name: "Фиксация зонда" }).getAttribute("value");
+  await page.clock.install();
+  await page.clock.runFor(2000);
+  expect(await page.getByTestId("flight-time").textContent()).toBe(time);
+  expect(await page.getByRole("progressbar", { name: "Фиксация зонда" }).getAttribute("value")).toBe(progress);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: false });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.keyboard.up("KeyD");
+  await expect(page.getByRole("heading", { name: "Манёвр на паузе" })).toBeVisible();
+  const checked = page.waitForResponse(response => response.url().endsWith("/me/focus"));
+  await page.getByRole("button", { name: "Продолжить манёвр" }).click();
+  await checked;
+  await expect(board(page)).toBeFocused();
+});
+
 test("rejects a different still-active break", async ({ page }) => {
   const snapshot = await breakPage(page);
   await openGame(page);
