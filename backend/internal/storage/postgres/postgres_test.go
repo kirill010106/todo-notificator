@@ -35,7 +35,7 @@ func TestGetTasks_SuccessWithPagination(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(5))
 
 	dataQuery := regexp.QuoteMeta(`
-SELECT id, user_id, title, description, deadline, ` + reminderJSON + `, status, category_id, pomodoro_taken, reward_claimed
+SELECT id, user_id, title, description, deadline, ` + reminderJSON + `, status, category_id, pomodoro_taken, reward_claimed, completed_at
 FROM tasks
 	WHERE user_id = $1 ORDER BY created_at DESC, id DESC
 LIMIT $2 OFFSET $3`)
@@ -44,9 +44,9 @@ LIMIT $2 OFFSET $3`)
 	mock.ExpectQuery(dataQuery).
 		WithArgs(userID, limit, offset).
 		WillReturnRows(
-			sqlmock.NewRows([]string{"id", "user_id", "title", "description", "deadline", "reminders", "status", "category_id", "pomodoro_taken", "reward_claimed"}).
-				AddRow(int64(10), userID, "T1", "D1", now, "[]", "pending", int64(0), int64(0), false).
-				AddRow(int64(9), userID, "T2", "D2", nil, "[]", "done", int64(3), int64(2), true),
+			sqlmock.NewRows([]string{"id", "user_id", "title", "description", "deadline", "reminders", "status", "category_id", "pomodoro_taken", "reward_claimed", "completed_at"}).
+				AddRow(int64(10), userID, "T1", "D1", now, "[]", "pending", int64(0), int64(0), false, nil).
+				AddRow(int64(9), userID, "T2", "D2", nil, "[]", "done", int64(3), int64(2), true, nil),
 		)
 
 	tasks, total, err := s.GetTasks(context.Background(), userID, limit, offset, domain.TaskFilter{})
@@ -101,7 +101,7 @@ func TestGetTasks_DataQueryError(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(3))
 
 	dataQuery := regexp.QuoteMeta(`
-SELECT id, user_id, title, description, deadline, ` + reminderJSON + `, status, category_id, pomodoro_taken, reward_claimed
+SELECT id, user_id, title, description, deadline, ` + reminderJSON + `, status, category_id, pomodoro_taken, reward_claimed, completed_at
 FROM tasks
 	WHERE user_id = $1 ORDER BY created_at DESC, id DESC
 LIMIT $2 OFFSET $3`)
@@ -722,7 +722,7 @@ func TestUpdateTaskSQL_Success(t *testing.T) {
 
 	query := regexp.QuoteMeta(`
 			UPDATE tasks
-			SET title = $1, status = $2, updated_at = CURRENT_TIMESTAMP
+			SET title = $1, completed_at = CASE WHEN $2::task_status = 'done' THEN CASE WHEN status = 'done' THEN completed_at ELSE CURRENT_TIMESTAMP END ELSE NULL END, status = $2, updated_at = CURRENT_TIMESTAMP
 			WHERE user_id = $3 AND id = $4
 `)
 	mock.ExpectExec(query).
@@ -1091,12 +1091,12 @@ func TestStorage_GetTask(t *testing.T) {
 	}
 
 	t.Run("success", func(t *testing.T) {
-		rows := sqlmock.NewRows([]string{"id", "user_id", "title", "description", "deadline", "reminders", "status", "category_id", "pomodoro_taken", "reward_claimed"}).
+		rows := sqlmock.NewRows([]string{"id", "user_id", "title", "description", "deadline", "reminders", "status", "category_id", "pomodoro_taken", "reward_claimed", "completed_at"}).
 			AddRow(
-				expectedTask.ID, expectedTask.UserID, expectedTask.Title, expectedTask.Description, expectedTask.Deadline, "[]", expectedTask.Status, expectedTask.CategoryID, expectedTask.PomodorosTaken, expectedTask.RewardClaimed,
+				expectedTask.ID, expectedTask.UserID, expectedTask.Title, expectedTask.Description, expectedTask.Deadline, "[]", expectedTask.Status, expectedTask.CategoryID, expectedTask.PomodorosTaken, expectedTask.RewardClaimed, expectedTask.CompletedAt,
 			)
 
-		mock.ExpectQuery(regexp.QuoteMeta("SELECT id, user_id, title, description, deadline, "+reminderJSON+", status, category_id, pomodoro_taken, reward_claimed FROM tasks WHERE user_id = $1 AND id = $2")).
+		mock.ExpectQuery(regexp.QuoteMeta("SELECT id, user_id, title, description, deadline, "+reminderJSON+", status, category_id, pomodoro_taken, reward_claimed, completed_at FROM tasks WHERE user_id = $1 AND id = $2")).
 			WithArgs(userID, taskID).
 			WillReturnRows(rows)
 
@@ -1109,7 +1109,7 @@ func TestStorage_GetTask(t *testing.T) {
 	})
 
 	t.Run("not found", func(t *testing.T) {
-		mock.ExpectQuery(regexp.QuoteMeta("SELECT id, user_id, title, description, deadline, "+reminderJSON+", status, category_id, pomodoro_taken, reward_claimed FROM tasks WHERE user_id = $1 AND id = $2")).
+		mock.ExpectQuery(regexp.QuoteMeta("SELECT id, user_id, title, description, deadline, "+reminderJSON+", status, category_id, pomodoro_taken, reward_claimed, completed_at FROM tasks WHERE user_id = $1 AND id = $2")).
 			WithArgs(userID, taskID).
 			WillReturnError(sql.ErrNoRows)
 

@@ -92,7 +92,7 @@ func (s *Storage) GetTask(ctx context.Context, userID int64, taskID int64) (doma
 	const op = "storage.postgres.GetTask"
 
 	query := `
-		SELECT id, user_id, title, description, deadline, ` + reminderJSON + `, status, category_id, pomodoro_taken, reward_claimed
+		SELECT id, user_id, title, description, deadline, ` + reminderJSON + `, status, category_id, pomodoro_taken, reward_claimed, completed_at
 		FROM tasks
 		WHERE user_id = $1 AND id = $2
 	`
@@ -108,7 +108,7 @@ func (s *Storage) GetTask(ctx context.Context, userID int64, taskID int64) (doma
 		&t.Status,
 		&t.CategoryID,
 		&t.PomodorosTaken,
-		&t.RewardClaimed)
+		&t.RewardClaimed, &t.CompletedAt)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return domain.Task{}, fmt.Errorf("%s: %w", op, storage.ErrTaskNotFound)
@@ -124,51 +124,8 @@ func (s *Storage) GetTask(ctx context.Context, userID int64, taskID int64) (doma
 func (s *Storage) GetTasks(ctx context.Context, userID int64, limit, offset int, filter domain.TaskFilter) ([]domain.Task, int, error) {
 	const op = "storage.postgres.GetTasks"
 
-	// Build dynamic WHERE conditions
-	conditions := []string{"user_id = $1"}
-	args := []any{userID}
-	argID := 2
-
-	if filter.Status != nil && *filter.Status != "all" && *filter.Status != "" {
-		if domain.ValidTaskStatuses[*filter.Status] {
-			conditions = append(conditions, fmt.Sprintf("status = $%d", argID))
-			args = append(args, *filter.Status)
-			argID++
-		}
-	}
-
-	if filter.CategoryID != nil {
-		conditions = append(conditions, fmt.Sprintf("category_id = $%d", argID))
-		args = append(args, *filter.CategoryID)
-		argID++
-	}
-
-	if filter.Search != nil && *filter.Search != "" {
-		searchPattern := "%" + *filter.Search + "%"
-		conditions = append(conditions, fmt.Sprintf("(title ILIKE $%d OR description ILIKE $%d)", argID, argID))
-		args = append(args, searchPattern)
-		argID++
-	}
-
-	whereClause := strings.Join(conditions, " AND ")
-	if filter.DeadlineFrom != nil {
-		conditions = append(conditions, fmt.Sprintf("deadline >= $%d", argID))
-		args = append(args, *filter.DeadlineFrom)
-		argID++
-	}
-	if filter.DeadlineBefore != nil {
-		conditions = append(conditions, fmt.Sprintf("deadline < $%d", argID))
-		args = append(args, *filter.DeadlineBefore)
-		argID++
-	}
-	if filter.HasDeadline != nil {
-		if *filter.HasDeadline {
-			conditions = append(conditions, "deadline IS NOT NULL")
-		} else {
-			conditions = append(conditions, "deadline IS NULL")
-		}
-	}
-	whereClause = strings.Join(conditions, " AND ")
+	whereClause, args := taskWhere(userID, filter)
+	argID := len(args) + 1
 
 	// Count query
 	countQuery := fmt.Sprintf(`SELECT COUNT(*) FROM tasks WHERE %s`, whereClause) //nolint:gosec
@@ -203,7 +160,7 @@ func (s *Storage) GetTasks(ctx context.Context, userID int64, limit, offset int,
 	dataArgs = append(dataArgs, limit, offset)
 
 	dataQuery := fmt.Sprintf(`
-SELECT id, user_id, title, description, deadline, `+reminderJSON+`, status, category_id, pomodoro_taken, reward_claimed
+SELECT id, user_id, title, description, deadline, `+reminderJSON+`, status, category_id, pomodoro_taken, reward_claimed, completed_at
 FROM tasks
 	WHERE %s ORDER BY %s
 LIMIT $%d OFFSET $%d`, whereClause, orderBy, argID, argID+1) //nolint:gosec
@@ -219,7 +176,7 @@ LIMIT $%d OFFSET $%d`, whereClause, orderBy, argID, argID+1) //nolint:gosec
 	for rows.Next() {
 		var t domain.Task
 		var reminders []byte
-		err = rows.Scan(&t.ID, &t.UserID, &t.Title, &t.Description, &t.Deadline, &reminders, &t.Status, &t.CategoryID, &t.PomodorosTaken, &t.RewardClaimed)
+		err = rows.Scan(&t.ID, &t.UserID, &t.Title, &t.Description, &t.Deadline, &reminders, &t.Status, &t.CategoryID, &t.PomodorosTaken, &t.RewardClaimed, &t.CompletedAt)
 		if err != nil {
 			return nil, 0, fmt.Errorf("%s: %w", op, err)
 		}
@@ -311,6 +268,7 @@ func updateTaskSQL(ctx context.Context, db sqlExecutor, userID int64, taskID int
 	}
 
 	if t.Status != nil {
+		setValues = append(setValues, fmt.Sprintf("completed_at = CASE WHEN $%d::task_status = 'done' THEN CASE WHEN status = 'done' THEN completed_at ELSE CURRENT_TIMESTAMP END ELSE NULL END", argID))
 		setValues = append(setValues, fmt.Sprintf("status = $%d", argID))
 		args = append(args, *t.Status)
 		argID++
@@ -1073,4 +1031,71 @@ func (s *Storage) GetGamificationProfile(ctx context.Context, userID int64) (dom
 		TotalAchievements: len(domain.AvailableAchievements),
 		DailyChestClaimed: false,
 	}, nil
+}
+
+func taskWhere(userID int64, filter domain.TaskFilter) (string, []any) {
+	conditions := []string{"user_id = $1"}
+	args := []any{userID}
+	argID := 2
+
+	if filter.Status != nil && *filter.Status != "all" && *filter.Status != "" {
+		if domain.ValidTaskStatuses[*filter.Status] {
+			conditions = append(conditions, fmt.Sprintf("status = $%d", argID))
+			args = append(args, *filter.Status)
+			argID++
+		}
+	}
+
+	if filter.CategoryID != nil {
+		conditions = append(conditions, fmt.Sprintf("category_id = $%d", argID))
+		args = append(args, *filter.CategoryID)
+		argID++
+	}
+
+	if len(filter.CategoryIDs) > 0 || filter.IncludeUncategorized {
+		categories := []string{}
+		if len(filter.CategoryIDs) > 0 {
+			categories = append(categories, fmt.Sprintf("category_id = ANY($%d)", argID))
+			args = append(args, filter.CategoryIDs)
+			argID++
+		}
+		if filter.IncludeUncategorized {
+			categories = append(categories, "category_id IS NULL")
+		}
+		conditions = append(conditions, "("+strings.Join(categories, " OR ")+")")
+	}
+	if filter.HasReminders != nil {
+		condition := "EXISTS(SELECT 1 FROM task_reminders r WHERE r.task_id=tasks.id AND r.status<>'cancelled')"
+		if !*filter.HasReminders {
+			condition = "NOT " + condition
+		}
+		conditions = append(conditions, condition)
+	}
+
+	if filter.Search != nil && *filter.Search != "" {
+		searchPattern := "%" + *filter.Search + "%"
+		conditions = append(conditions, fmt.Sprintf("(title ILIKE $%d OR description ILIKE $%d)", argID, argID))
+		args = append(args, searchPattern)
+		argID++
+	}
+
+	if filter.DeadlineFrom != nil {
+		conditions = append(conditions, fmt.Sprintf("deadline >= $%d", argID))
+		args = append(args, *filter.DeadlineFrom)
+		argID++
+	}
+	if filter.DeadlineBefore != nil {
+		conditions = append(conditions, fmt.Sprintf("deadline < $%d", argID))
+		args = append(args, *filter.DeadlineBefore)
+		argID++
+	}
+	if filter.HasDeadline != nil {
+		if *filter.HasDeadline {
+			conditions = append(conditions, "deadline IS NOT NULL")
+		} else {
+			conditions = append(conditions, "deadline IS NULL")
+		}
+	}
+	return strings.Join(conditions, " AND "), args
+
 }

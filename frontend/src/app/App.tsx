@@ -23,7 +23,6 @@ import {
 } from "@tanstack/react-query";
 
 import {
-  CalendarDays,
   ListTodo,
   Timer,
   ChartNoAxesCombined,
@@ -45,6 +44,7 @@ import { Brand, State } from "../components/ui";
 import { AppProvider, useApp, useBootstrap } from "./context";
 import { FocusProvider, FocusPage, useFocus } from "../features/focus/Focus";
 import { TasksPage } from "../features/tasks/Tasks";
+import { todayRedirect } from "../features/tasks/task-filters";
 import { CategoriesPage } from "../features/categories/Categories";
 import { ProgressPage } from "../features/progress/Progress";
 import { RewardsPage } from "../features/rewards/Rewards";
@@ -71,7 +71,6 @@ const client = new QueryClient({
   },
 });
 const links = [
-  ["today", CalendarDays, "Сегодня"],
   ["tasks", ListTodo, "Задачи"],
   ["focus", Timer, "Фокус"],
   ["more", MoreHorizontal, "Ещё"],
@@ -283,6 +282,10 @@ function Entry() {
     return <Navigate to={`/app/today${location.search}`} replace />;
   return <Landing />;
 }
+function TodayRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={todayRedirect(search)} replace />;
+}
 class ErrorBoundary extends Component<
   { children: ReactNode },
   { failed: boolean }
@@ -340,7 +343,7 @@ export function App() {
             <Route path="/frontend" element={<Navigate to="/" replace />} />
             <Route path="/app" element={<Protected />}>
               <Route index element={<Navigate to="today" replace />} />
-              <Route path="today" element={<TasksPage today />} />
+              <Route path="today" element={<TodayRedirect />} />
               <Route path="tasks" element={<TasksPage />} />
               <Route path="focus" element={<FocusPage />} />
               <Route path="categories" element={<CategoriesPage />} />

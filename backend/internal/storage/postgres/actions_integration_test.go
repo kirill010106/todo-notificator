@@ -38,7 +38,20 @@ func TestBusinessActions(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
 	goose.SetBaseFS(todonotificator.MigrationsFS)
 	require.NoError(t, goose.SetDialect("postgres"))
+	require.NoError(t, goose.UpTo(s.DB, "migrations", 29))
+	var legacyUser, legacyTask int64
+	require.NoError(t, s.DB.QueryRowContext(ctx, `INSERT INTO users(email,password_hash) VALUES('legacy-completed@test.local','test') RETURNING id`).Scan(&legacyUser))
+	require.NoError(t, s.DB.QueryRowContext(ctx, `INSERT INTO tasks(user_id,title,description,status) VALUES($1,'Historical completion','','done') RETURNING id`, legacyUser).Scan(&legacyTask))
 	require.NoError(t, goose.Up(s.DB, "migrations"))
+	legacy, err := s.GetTask(ctx, legacyUser, legacyTask)
+	require.NoError(t, err)
+	require.Nil(t, legacy.CompletedAt)
+	// The new nullable column rolls back and reapplies without inventing history.
+	require.NoError(t, goose.Down(s.DB, "migrations"))
+	require.NoError(t, goose.Up(s.DB, "migrations"))
+	legacy, err = s.GetTask(ctx, legacyUser, legacyTask)
+	require.NoError(t, err)
+	require.Nil(t, legacy.CompletedAt)
 
 	userNumber := 0
 	newUser := func(t *testing.T, suppressBonuses bool) int64 {
@@ -85,6 +98,48 @@ func TestBusinessActions(t *testing.T) {
 		require.Equal(t, wantLevel, level)
 	}
 	done, pending := domain.TaskStatusDone, domain.TaskStatusPending
+
+	t.Run("completion date for patch bulk focus replay and reopen", func(t *testing.T) {
+		userID := newUser(t, true)
+		taskID := newTask(t, userID)
+		require.NoError(t, s.UpdateTask(ctx, userID, taskID, domain.TaskUpdate{Status: &done}))
+		task, err := s.GetTask(ctx, userID, taskID)
+		require.NoError(t, err)
+		require.NotNil(t, task.CompletedAt)
+		first := *task.CompletedAt
+		require.NoError(t, s.UpdateTask(ctx, userID, taskID, domain.TaskUpdate{Status: &done}))
+		_, err = s.BulkCompleteTasks(ctx, userID, []int64{taskID})
+		require.NoError(t, err)
+		task, err = s.GetTask(ctx, userID, taskID)
+		require.NoError(t, err)
+		require.Equal(t, first, *task.CompletedAt)
+		require.NoError(t, s.UpdateTask(ctx, userID, taskID, domain.TaskUpdate{Status: &pending}))
+		task, err = s.GetTask(ctx, userID, taskID)
+		require.NoError(t, err)
+		require.Nil(t, task.CompletedAt)
+		_, err = s.BulkCompleteTasks(ctx, userID, []int64{taskID})
+		require.NoError(t, err)
+		task, err = s.GetTask(ctx, userID, taskID)
+		require.NoError(t, err)
+		require.NotNil(t, task.CompletedAt)
+		require.True(t, task.CompletedAt.After(first))
+		require.NoError(t, s.UpdateTask(ctx, userID, taskID, domain.TaskUpdate{Status: &pending}))
+		sessionID := newSession(t, userID, &taskID, true)
+		require.NoError(t, s.FinishPomodoroSession(ctx, userID, sessionID, "completed", true))
+		task, err = s.GetTask(ctx, userID, taskID)
+		require.NoError(t, err)
+		require.NotNil(t, task.CompletedAt)
+		focusDate := *task.CompletedAt
+		require.ErrorIs(t, s.FinishPomodoroSession(ctx, userID, sessionID, "completed", true), storage.ErrSessionNotFound)
+		task, err = s.GetTask(ctx, userID, taskID)
+		require.NoError(t, err)
+		require.Equal(t, focusDate, *task.CompletedAt)
+		burnt := domain.TaskStatusBurnt
+		require.NoError(t, s.UpdateTask(ctx, userID, taskID, domain.TaskUpdate{Status: &burnt}))
+		task, err = s.GetTask(ctx, userID, taskID)
+		require.NoError(t, err)
+		require.Nil(t, task.CompletedAt)
+	})
 
 	t.Run("concurrent single and bulk completion award a task once", func(t *testing.T) {
 		userID := newUser(t, true)
@@ -244,6 +299,7 @@ func TestBusinessActions(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, pending, task.Status)
 		require.False(t, task.RewardClaimed)
+		require.Nil(t, task.CompletedAt)
 		require.Zero(t, task.PomodorosTaken)
 		active, err := s.GetActivePomodoroSession(ctx, userID)
 		require.NoError(t, err)

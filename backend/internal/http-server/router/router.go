@@ -42,6 +42,7 @@ import (
 	"github.com/kirill010106/todo-notificator/internal/http-server/handlers/tasks/bulk"
 	"github.com/kirill010106/todo-notificator/internal/http-server/handlers/tasks/delete"
 	"github.com/kirill010106/todo-notificator/internal/http-server/handlers/tasks/get"
+	tasksgetone "github.com/kirill010106/todo-notificator/internal/http-server/handlers/tasks/getone"
 	"github.com/kirill010106/todo-notificator/internal/http-server/handlers/tasks/save"
 	"github.com/kirill010106/todo-notificator/internal/http-server/handlers/tasks/update"
 	"github.com/kirill010106/todo-notificator/internal/http-server/helpers"
@@ -182,6 +183,8 @@ func New(cfg Config) *chi.Mux {
 
 			// Tasks
 			r.Get("/tasks", get.New(cfg.Log, cfg.Storage))
+			r.Get("/tasks/summary", get.NewSummary(cfg.Log, cfg.Storage))
+			r.Get("/tasks/{task_id}", tasksgetone.New(cfg.Log, cfg.Storage))
 			r.Post("/tasks", contractsMiddleware.Operation(cfg.Storage, save.New(cfg.Log, cfg.Storage, cfg.AppConfig.Webhook.URL, cfg.AppConfig.Webhook.Secret, cfg.LoggerClient)))
 			r.Delete("/tasks/{task_id}", delete.New(cfg.Log, cfg.Storage, cfg.LoggerClient))
 			r.Patch("/tasks/{task_id}", contractsMiddleware.Operation(cfg.Storage, update.New(cfg.Log, cfg.Storage, cfg.AppConfig.Webhook.URL, cfg.AppConfig.Webhook.Secret, cfg.LoggerClient)))

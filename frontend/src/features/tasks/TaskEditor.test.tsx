@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { TaskEditor } from "./Tasks";
 import { api, ApiError } from "../../lib/api";
+const contextMocks = vi.hoisted(() => ({ refresh: vi.fn(), notify: vi.fn() }));
 vi.mock("../../app/context", () => ({
   useApp: () => ({
     data: {
@@ -15,8 +16,8 @@ vi.mock("../../app/context", () => ({
         reminders_per_task_limit: 2,
       },
     },
-    refresh: vi.fn(),
-    notify: vi.fn(),
+    refresh: contextMocks.refresh,
+    notify: contextMocks.notify,
   }),
 }));
 vi.mock("../../lib/api", async () => ({
@@ -26,6 +27,21 @@ vi.mock("../../lib/api", async () => ({
   json: JSON.stringify,
 }));
 describe("Task editor", () => {
+  it("preserves creation defaults and the server ID even if refreshing the list fails", async () => {
+    vi.mocked(api).mockReset();
+    vi.mocked(api).mockResolvedValueOnce({ task: { id: 87 } });
+    contextMocks.refresh.mockRejectedValueOnce(new Error("refresh failed"));
+    const saved = vi.fn(), close = vi.fn();
+    render(<MemoryRouter><TaskEditor open task={null} close={close} onSaved={saved} initialDeadline="2099-11-16T12:00:00Z" /></MemoryRouter>);
+    expect(screen.getByLabelText("Срок задачи: дата")).not.toHaveValue("");
+    fireEvent.change(screen.getByLabelText("Название"), { target: { value: "Созданная задача" } });
+    fireEvent.click(screen.getByRole("button", { name: "Создать задачу", exact: true }));
+    await waitFor(() => expect(saved).toHaveBeenCalledWith(87));
+    expect(close).toHaveBeenCalledOnce();
+    await waitFor(() => expect(contextMocks.notify).toHaveBeenCalledWith("Задача сохранена. Обнови список, чтобы увидеть изменения."));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(api).toHaveBeenCalledOnce();
+  });
   it("does not replace reminders when only another task field changed", async () => {
     vi.mocked(api).mockClear();
     vi.mocked(api).mockResolvedValueOnce({});

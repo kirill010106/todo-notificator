@@ -126,14 +126,13 @@ test("editing clears an existing deadline with null", async ({ page }) => {
 test("search, sorting and bulk completion use the API", async ({ page }) => {
   await fixture(page);
   await page.goto("/app/tasks");
-  await page.getByLabel("Поиск задач").fill("встреча");
+  await page.getByLabel("Поиск задач").fill("идею");
   const searched = page.waitForRequest(
     (request) =>
-      new URL(request.url()).searchParams.get("search") === "встреча",
+      new URL(request.url()).searchParams.get("search") === "идею",
   );
   await page.getByRole("button", { name: "Искать", exact: true }).click();
   await searched;
-  await page.getByRole("button", { name: "Фильтры", exact: true }).click();
   await page.getByLabel("Сортировка").selectOption("deadline");
   await page.getByRole("button", { name: "Выбрать", exact: true }).click();
   await page.getByLabel(`Выбрать: ${tasks[0].title}`, { exact: true }).check();
@@ -191,9 +190,9 @@ test("Today uses server totals and requests the next page on demand", async ({
   page,
 }) => {
   await fixture(page);
-  await page.route("**/api/v1/me/today?**", async (route) => {
+  await page.route("**/api/v1/tasks?**", async (route) => {
     const offset = Number(
-      new URL(route.request().url()).searchParams.get("today_offset"),
+      new URL(route.request().url()).searchParams.get("offset"),
     );
     const batch = offset
       ? [{ ...tasks[0], id: 21, title: "Задача со второй страницы" }]
@@ -202,14 +201,8 @@ test("Today uses server totals and requests the next page on demand", async ({
           id: i + 1,
           title: `Задача ${i + 1}`,
         }));
-    await route.fulfill({
-      json: {
-        server_now: new Date().toISOString(),
-        timezone: "Europe/Moscow",
-        today: { tasks: batch, pagination: { total: 21, offset, limit: 20 } },
-        overdue: { tasks: [], pagination: { total: 0, limit: 20, offset: 0 } },
-      },
-    });
+    const done = new URL(route.request().url()).searchParams.get("status") === "done";
+    await route.fulfill({ json: { tasks: done ? [] : batch, pagination: { total: done ? 0 : 21, offset, limit: 20 } } });
   });
   await page.goto("/app/today");
   await expect(
@@ -222,7 +215,7 @@ test("Today uses server totals and requests the next page on demand", async ({
 });
 test("Today surfaces a server failure", async ({ page }) => {
   await fixture(page);
-  await page.route("**/api/v1/me/today?**", (route) =>
+  await page.route("**/api/v1/tasks?**", (route) =>
     route.fulfill({ status: 503, json: { error: "Попробуйте позже" } }),
   );
   await page.goto("/app/today");

@@ -38,13 +38,15 @@ test("simplified workspace at desktop and mobile sizes", async ({ page }) => {
 test("filters, selection and task actions remain available", async ({ page }) => {
   await fixture(page);
   await page.goto("/app/tasks");
-  await expect(page.getByLabel("Сортировка", { exact: true })).toBeHidden();
-  await page.getByRole("button", { name: "Фильтры", exact: true }).click();
+  await expect(page.getByLabel("Сортировка", { exact: true })).toBeVisible();
   await page.getByLabel("Сортировка", { exact: true }).selectOption("deadline");
-  await expect(page.getByRole("button", { name: "Фильтры (1)", exact: true })).toBeVisible();
   await expect(page).toHaveURL(/sort=deadline/);
+  await page.getByRole("button", { name: "Фильтры", exact: true }).click();
+  await page.getByLabel("Работа", {exact: true}).check();
+  await page.getByRole("button", { name: "Применить", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Фильтры (1)", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Сбросить фильтры" }).click();
-  await expect(page).not.toHaveURL(/sort=/);
+  await expect(page).not.toHaveURL(/categories=/);
   await expect(page.getByLabel(`Выбрать: ${tasks[0].title}`, { exact: true })).toBeHidden();
   await page.getByRole("button", { name: "Выбрать", exact: true }).click();
   await page.getByLabel(`Выбрать: ${tasks[0].title}`, { exact: true }).check();

@@ -104,10 +104,16 @@ export function TaskEditor({
   task,
   open,
   close,
+  initialCategory = "",
+  initialDeadline,
+  onSaved,
 }: {
   task: Task | null;
   open: boolean;
   close: () => void;
+  initialCategory?: string;
+  initialDeadline?: string | null;
+  onSaved?: (id: number) => void;
 }) {
   const { data, notify, refresh } = useApp();
   const form = useRef<HTMLFormElement>(null);
@@ -128,11 +134,11 @@ export function TaskEditor({
       remindersTouched.current = false;
       setTitle(task?.title || "");
       setDescription(task?.description || "");
-      setCategory(String(task?.category_id || ""));
+      setCategory(task ? String(task.category_id || "") : initialCategory);
       lastDeadline.current = task?.deadline
         ? new Date(task.deadline)
         : undefined;
-      const parts = splitDate(task?.deadline);
+      const parts = splitDate(task ? task.deadline : initialDeadline);
       setDate(parts.date);
       setTime(parts.time);
       setRows((task?.reminders || []).map(newDraft));
@@ -233,17 +239,20 @@ export function TaskEditor({
           ? { reminders: result.reminders }
           : {}),
       };
-      await command(
+      const saved = await command<{ id?: number; task?: Task; result?: { changed_task_ids: number[] } }>(
         data.user.id,
         task ? `/tasks/${task.id}` : "/tasks",
         payload,
         task ? "PATCH" : "POST",
       );
+      const id = saved.task?.id || saved.id || task?.id || saved.result?.changed_task_ids[0];
+      if (id) onSaved?.(id);
       notify(
         task ? "Изменения сохранены." : "Задача добавлена. Первый шаг сделан.",
       );
       close();
-      await refresh();
+      try { await refresh(); }
+      catch { notify("Задача сохранена. Обнови список, чтобы увидеть изменения."); }
     } catch (e) {
       setError(errorText(e));
       if (
@@ -322,6 +331,7 @@ export function TaskEditor({
         <label className={s.field}>
           Категория
           <select
+            aria-label="Категория"
             value={category}
             onChange={(e) => setCategory(e.target.value)}
           >

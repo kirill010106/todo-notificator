@@ -120,7 +120,7 @@ test("registration signs in, shows a dismissible notice and persists the session
   await page.getByLabel("Пароль", { exact: true }).fill("password123");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Создать аккаунт" }).click();
-  await expect(page).toHaveURL(/\/app\/today$/);
+  await expect(page).toHaveURL(/\/app\/tasks\?period=today$/);
   await expect(page.getByRole("dialog")).toContainText("Аккаунт готов");
   await page.getByRole("button", { name: "Продолжить", exact: true }).click();
   await expect(
@@ -131,7 +131,7 @@ test("registration signs in, shows a dismissible notice and persists the session
     .toBe("registered-refresh");
   await page.reload();
   await expect(page.getByRole("dialog")).not.toBeVisible();
-  await expect(page).toHaveURL(/\/app\/today$/);
+  await expect(page).toHaveURL(/\/app\/tasks\?period=today$/);
 });
 
 test("profile name, email and password can be changed independently", async ({

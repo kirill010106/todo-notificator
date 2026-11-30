@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -96,6 +97,89 @@ func TestAPIContracts(t *testing.T) {
 	bootstrap := request("GET", "/me/bootstrap", "", "", 200)
 	require.Equal(t, "Europe/Moscow", bootstrap["user"].(map[string]any)["timezone"])
 	require.Contains(t, bootstrap, "focus")
+
+	t.Run("tasks screen real HTTP, shared filters, calendar and completed metadata", func(t *testing.T) {
+		summary := request("GET", "/tasks/summary", "", "", 200)
+		require.Equal(t, "Europe/Moscow", summary["timezone"])
+		start, err := time.Parse(time.RFC3339, summary["day_start"].(string))
+		require.NoError(t, err)
+		end, err := time.Parse(time.RFC3339, summary["day_end"].(string))
+		require.NoError(t, err)
+		require.Equal(t, 0, start.Hour())
+		require.Equal(t, 24*time.Hour, end.Sub(start))
+		category, err := store.CreateCategory(ctx, domain.Category{UserID: user, Name: "Screen"})
+		require.NoError(t, err)
+		foreignUser, err := store.SaveUser(ctx, "foreign-screen@test.local", []byte("test"))
+		require.NoError(t, err)
+		foreignTask, err := store.SaveTask(ctx, domain.Task{UserID: foreignUser, Title: "screen-filter", Status: "pending"})
+		require.NoError(t, err)
+		request("GET", fmt.Sprintf("/tasks/%d", foreignTask), "", "", 404)
+		_, err = store.DB.ExecContext(ctx, `INSERT INTO tasks(user_id,title,description,status,deadline,category_id)
+   SELECT $1,'screen-filter','','pending'::task_status,$2,$3 FROM generate_series(1,125)`, user, start, category)
+		require.NoError(t, err)
+		// Same boundary conditions apply to done and pending, independently of pagination.
+		_, err = store.DB.ExecContext(ctx, `INSERT INTO tasks(user_id,title,description,status,deadline) VALUES
+   ($1,'screen-filter','','pending',$2),($1,'screen-filter','','pending',$3),
+   ($1,'screen-filter','','pending',NULL),($1,'screen-filter','','done',$4),($1,'screen-filter','','burnt',$4)`, user, start.Add(-time.Second), end, start)
+		require.NoError(t, err)
+		common := fmt.Sprintf("search=screen-filter&category_ids=%d&include_uncategorized=true", category)
+		summary = request("GET", "/tasks/summary?"+common, "", "", 200)
+		counts := summary["counts"].(map[string]any)
+		require.Equal(t, map[string]any{"all": float64(128), "overdue": float64(1), "today": float64(125), "upcoming": float64(1), "undated": float64(1)}, counts)
+		rangeQuery := "&deadline_from=" + url.QueryEscape(start.Format(time.RFC3339)) + "&deadline_before=" + url.QueryEscape(end.Format(time.RFC3339))
+		listed := request("GET", "/tasks?"+common+rangeQuery+"&status=pending&limit=20&offset=120", "", "", 200)
+		require.Len(t, listed["tasks"], 5)
+		require.Equal(t, float64(125), listed["pagination"].(map[string]any)["total"])
+		listed = request("GET", "/tasks?"+common+rangeQuery+"&status=done", "", "", 200)
+		require.Equal(t, float64(1), listed["pagination"].(map[string]any)["total"])
+		listed = request("GET", "/tasks?search=screen-filter&include_uncategorized=true&status=pending", "", "", 200)
+		require.Equal(t, float64(3), listed["pagination"].(map[string]any)["total"])
+		// Saved sent reminders count, cancelled settings do not.
+		var reminderTask int64
+		require.NoError(t, store.DB.QueryRowContext(ctx, `SELECT id FROM tasks WHERE user_id=$1 AND title='screen-filter' AND category_id=$2 LIMIT 1`, user, category).Scan(&reminderTask))
+		_, err = store.DB.ExecContext(ctx, `INSERT INTO task_reminders(task_id,offset_minutes,scheduled_at,status,sent_at,next_attempt_at) VALUES($1,0,$2,'sent',$2,$2)`, reminderTask, start)
+		require.NoError(t, err)
+		filtered := request("GET", "/tasks/summary?"+common+"&has_reminders=true", "", "", 200)
+		require.Equal(t, float64(1), filtered["counts"].(map[string]any)["all"])
+		filteredList := request("GET", "/tasks?"+common+"&has_reminders=false&status=pending", "", "", 200)
+		require.Equal(t, float64(127), filteredList["pagination"].(map[string]any)["total"])
+		for _, query := range []string{"category_ids=0", "category_id=1&category_ids=1", "has_reminders=yes", "include_uncategorized=1"} {
+			request("GET", "/tasks?"+query, "", "", 400)
+		}
+		request("GET", "/tasks/summary?status=done", "", "", 400)
+		detail := request("GET", fmt.Sprintf("/tasks/%d", id), "", "", 200)["task"].(map[string]any)
+		require.NotNil(t, detail["completed_at"])
+		completedAt := detail["completed_at"]
+		repeated := request("PATCH", fmt.Sprintf("/tasks/%d", id), `{"status":"done"}`, "repeat-complete", 200)
+		require.Equal(t, completedAt, repeated["task"].(map[string]any)["completed_at"])
+		require.Equal(t, float64(0), repeated["rewards"].(map[string]any)["task_xp"])
+		require.Equal(t, repeated, request("PATCH", fmt.Sprintf("/tasks/%d", id), `{"status":"done"}`, "repeat-complete", 200))
+		initial := request("GET", "/me/bootstrap", "", "", 200)
+		for _, raw := range initial["tasks"].([]any) {
+			task := raw.(map[string]any)
+			require.Contains(t, task, "completed_at")
+		}
+		// The original task is older than bootstrap's page; direct ID lookup remains available.
+		reopened := request("PATCH", fmt.Sprintf("/tasks/%d", id), `{"status":"pending"}`, "reopen", 200)
+		require.Nil(t, reopened["task"].(map[string]any)["completed_at"])
+		request("POST", "/tasks/bulk-complete", fmt.Sprintf(`{"task_ids":[%d]}`, id), "bulk-screen", 200)
+		detail = request("GET", fmt.Sprintf("/tasks/%d", id), "", "", 200)["task"].(map[string]any)
+		require.NotNil(t, detail["completed_at"])
+		require.NotEqual(t, completedAt, detail["completed_at"])
+		var latestTask int64
+		require.NoError(t, store.DB.QueryRowContext(ctx, `SELECT MAX(id) FROM tasks WHERE user_id=$1 AND title='screen-filter'`, user).Scan(&latestTask))
+		request("PATCH", fmt.Sprintf("/tasks/%d", latestTask), `{"status":"done"}`, "latest-complete", 200)
+		initial = request("GET", "/me/bootstrap", "", "", 200)
+		require.Equal(t, float64(latestTask), initial["tasks"].([]any)[0].(map[string]any)["id"])
+		require.NotNil(t, initial["tasks"].([]any)[0].(map[string]any)["completed_at"])
+		cancelled, cancel := context.WithCancel(ctx)
+		cancel()
+		_, _, err = store.GetTasks(cancelled, user, 20, 0, domain.TaskFilter{})
+		require.ErrorIs(t, err, context.Canceled)
+		_, err = store.GetTaskSummary(cancelled, user, domain.TaskFilter{})
+		require.ErrorIs(t, err, context.Canceled)
+
+	})
 
 	t.Run("payment creation retries without locking the account and disabled sync stays pending", func(t *testing.T) {
 		original := handler

@@ -37,13 +37,14 @@ export function todayGroups(tasks: Task[], now = new Date()) {
       .sort(sort),
   };
 }
-export const dateLabel = (value?: string | null) =>
+export const dateLabel = (value?: string | null, timeZone?: string) =>
   value
     ? new Date(value).toLocaleString("ru-RU", {
         day: "numeric",
         month: "short",
         hour: "2-digit",
         minute: "2-digit",
+        timeZone,
       })
     : "Без срока";
 export function localInput(value?: string | null) {

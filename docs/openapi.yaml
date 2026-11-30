@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: "ToDo Notificator API"
   description: "API задач, категорий, Pomodoro, профиля, геймификации и платежей. Защищенные методы используют Authorization: Bearer <access_token>. Текущие Premium и подтверждение email проверяются по БД. Авторизованные запросы: 100 в минуту на аккаунт; login/register: 20 на адрес клиента; публичные: 100; неверная авторизация: 20; webhook YooKassa: 300. Бюджеты независимы, действуют на один процесс; адрес определяется с учётом доверенных прокси, IPv6 группируется по /64. Превышение возвращает JSON 429 и Retry-After. Ошибки, кроме webhook YooKassa, содержат code, message, request_id, field_errors; legacy error сохранен. Метрики доступны отдельно (:9091/metrics)."
-  version: 1.6.0
+  version: 1.7.0
 servers:
   - url: "https://todoapi.chkpnk.ru/api/v1"
     description: Production
@@ -212,6 +212,12 @@ components:
           type: string
           format: date-time
           nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+          description: "Последний переход в done по серверным часам. Повтор done сохраняет дату; выход из done очищает. Старые завершённые задачи имеют null. Не меняет награды при повторном выполнении."
         reminders:
           type: array
           items:
@@ -866,6 +872,32 @@ components:
         overdue:
           $ref: "#/components/schemas/TodayGroup"
   parameters:
+    TaskCategoryIDs:
+      in: query
+      name: category_ids
+      style: form
+      explode: false
+      schema:
+        type: array
+        maxItems: 100
+        minItems: 1
+        items:
+          type: integer
+          format: int64
+          minimum: 1
+      description: "Один CSV-параметр, например 2,3. OR внутри списка; повторы удаляются. Нельзя вместе с category_id."
+    TaskUncategorized:
+      in: query
+      name: include_uncategorized
+      schema:
+        type: boolean
+      description: "Только true/false. true добавляет задачи без категории через OR к category_ids; без списка выбирает только их. true нельзя вместе с category_id. false без списка не ограничивает категории."
+    TaskHasReminders:
+      in: query
+      name: has_reminders
+      schema:
+        type: boolean
+      description: "Только true/false. Наличие сохранённых настроек (scheduled, sent, failed), включая отправленные. Отменённые настройки не учитываются. Между видами фильтров AND."
     IdempotencyKey:
       in: header
       name: Idempotency-Key
@@ -1390,6 +1422,60 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "429":
           $ref: "#/components/responses/RateLimited"
+  /tasks/summary:
+    get:
+      tags: [Tasks]
+      summary: "Счётчики календарных периодов активных задач"
+      description: "Одним snapshot считает только pending по поиску/категориям/напоминаниям. Время БД; IANA-пояс профиля. Сегодня [day_start,day_end), просроченные раньше day_start, предстоящие от day_end, без срока — NULL. Прошедшее время внутри сегодняшнего дня остаётся сегодня. Общая сумма включает все четыре группы. status, фильтры срока, сортировка и пагинация отклоняются; /me/today сохраняет прежнюю семантику текущего момента."
+      parameters:
+        - in: query
+          name: search
+          schema: {type: string}
+          description: "Поиск по title и description (case-insensitive)"
+        - in: query
+          name: category_id
+          schema: {type: integer, format: int64, minimum: 1}
+        - $ref: "#/components/parameters/TaskCategoryIDs"
+        - $ref: "#/components/parameters/TaskUncategorized"
+        - $ref: "#/components/parameters/TaskHasReminders"
+      responses:
+        "200":
+          description: "Полные счётчики независимо от страниц списка"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [server_now, timezone, day_start, day_end, counts]
+                properties:
+                  server_now: {type: string, format: date-time}
+                  timezone: {type: string, example: Europe/Moscow}
+                  day_start: {type: string, format: date-time}
+                  day_end: {type: string, format: date-time}
+                  counts:
+                    type: object
+                    required: [all, overdue, today, upcoming, undated]
+                    properties:
+                      all: {type: integer, minimum: 0}
+                      overdue: {type: integer, minimum: 0}
+                      today: {type: integer, minimum: 0}
+                      upcoming: {type: integer, minimum: 0}
+                      undated: {type: integer, minimum: 0}
+        "400":
+          description: "Некорректные или несовместимые параметры"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Неавторизован"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /tasks:
     get:
       tags:
@@ -1431,6 +1517,9 @@ paths:
             type: integer
             format: int64
           description: "Фильтр категории"
+        - $ref: "#/components/parameters/TaskCategoryIDs"
+        - $ref: "#/components/parameters/TaskUncategorized"
+        - $ref: "#/components/parameters/TaskHasReminders"
         - in: query
           name: sort_by
           schema:
@@ -2629,6 +2718,49 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
   "/tasks/{task_id}":
+    get:
+      tags: [Tasks]
+      summary: "Получить задачу по ID"
+      description: "Только задача текущего владельца. Чужой и отсутствующий ID возвращают одинаковый 404; поиск работает независимо от фильтров и страницы списка."
+      parameters:
+        - in: path
+          name: task_id
+          required: true
+          schema: {type: integer, format: int64, minimum: 1}
+      responses:
+        "200":
+          description: "Задача текущего пользователя"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [task]
+                properties:
+                  status: {type: string, example: OK}
+                  task:
+                    $ref: "#/components/schemas/Task"
+        "400":
+          description: "Некорректный ID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Неавторизован"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "Задача не найдена"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
     patch:
       tags:
         - Tasks

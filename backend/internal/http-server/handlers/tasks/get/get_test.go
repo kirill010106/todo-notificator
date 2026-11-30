@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -197,4 +198,19 @@ func TestNew_PropagatesStorageError(t *testing.T) {
 	router.ServeHTTP(w, req)
 
 	require.Equal(t, http.StatusNotFound, w.Code)
+}
+
+func TestParseScreenFilters(t *testing.T) {
+	filter, err := parseFilter(httptest.NewRequest("GET", "/tasks?category_ids=2,3,2&include_uncategorized=true&has_reminders=true", nil))
+	require.NoError(t, err)
+	require.Equal(t, []int64{2, 3}, filter.CategoryIDs)
+	require.True(t, filter.IncludeUncategorized)
+	require.NotNil(t, filter.HasReminders)
+	require.True(t, *filter.HasReminders)
+	for _, query := range []string{"category_ids=", "category_ids=0", "category_ids=-1", "category_ids=1,foo", "category_ids=1&category_ids=2", "category_id=2&category_ids=2", "category_id=2&include_uncategorized=true", "include_uncategorized=1", "has_reminders=", "has_reminders=1", "has_reminders=true&has_reminders=false", "category_ids=" + strings.Repeat("1,", 100) + "1"} {
+		t.Run(query, func(t *testing.T) {
+			_, err := parseFilter(httptest.NewRequest("GET", "/tasks?"+query, nil))
+			require.Error(t, err)
+		})
+	}
 }

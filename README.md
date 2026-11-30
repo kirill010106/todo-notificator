@@ -4,6 +4,13 @@
 
 ## Локальный запуск на Windows
 
+Склонируйте ветку для сдачи с помощью Git.
+
+```powershell
+git clone --branch coursework-demo --single-branch https://github.com/kirill010106/todo-notificator.git
+Set-Location todo-notificator
+```
+
 Установите Go 1.26 или новее, Node.js 24 с npm и Docker Desktop. Откройте Docker Desktop в режиме Linux containers. Команда ниже должна вывести `linux`.
 
 ```powershell
@@ -124,7 +131,7 @@ Go-модули объединены в `go.work`. React-клиент наход
 | Магазин, Bearer JWT | `GET /me/shop`, `POST /me/shop/actions` |
 | План дня, фокус и награды, Bearer JWT | `GET /me/today`, `GET /me/focus`, `POST /me/focus/resume`, `POST /me/focus/rest/finish`, `POST /me/quests/{code}/claim`, `POST /me/rewards/daily-chest/claim` |
 | Статистика и история, Bearer JWT | `GET /me/stats`, `GET /me/logs` |
-| Задачи, Bearer JWT | `GET /tasks`, `POST /tasks`, `PATCH /tasks/{task_id}`, `DELETE /tasks/{task_id}`, `POST /tasks/bulk-complete`, `POST /tasks/bulk-delete` |
+| Задачи, Bearer JWT | `GET /tasks`, `GET /tasks/summary`, `GET /tasks/{task_id}`, `POST /tasks`, `PATCH /tasks/{task_id}`, `DELETE /tasks/{task_id}`, `POST /tasks/bulk-complete`, `POST /tasks/bulk-delete` |
 | Категории, Bearer JWT | `GET /categories`, `POST /categories`, `GET /categories/{category_id}`, `PATCH /categories/{category_id}`, `DELETE /categories/{category_id}` |
 | Pomodoro, Bearer JWT | `GET /pomodoros/active`, `POST /pomodoros/start`, `POST /pomodoros/{id}/pause`, `POST /pomodoros/{id}/stop` |
 | Платежи, Bearer JWT | `POST /payments/create`, `POST /payments/sync` |
@@ -135,6 +142,8 @@ Go-модули объединены в `go.work`. React-клиент наход
 Для защищенных методов передавайте `Authorization: Bearer <access_token>`. В локальном конфиге access token действует 15 минут, refresh token — 168 часов. Актуальные Premium и подтверждение email проверяются по БД. Общий лимит HTTP-сервера: 100 запросов в минуту на IP; превышение возвращает JSON `429` с `Retry-After`.
 
 `GET /tasks` принимает `limit` (по умолчанию 20, значения выше 100 ограничиваются до 100), `offset` (по умолчанию 0), `status` (`all`, `pending`, `done`, `burnt`), `search`, `category_id`, `sort_by` (`created_at`, `deadline`) и `order` (`asc`, `desc`). По умолчанию задачи сортируются по дате создания убывающе; при `sort_by=deadline` — по дедлайну возрастающе, без даты в конце. Для изменения направления передавайте и `sort_by`, и `order`.
+
+Для единого экрана доступны `deadline_from`, исключительный `deadline_before`, `has_deadline`, CSV `category_ids` (до 100 положительных ID), `include_uncategorized` и `has_reminders`. Несколько категорий и отсутствие категории объединяются через OR; старый `category_id` нельзя смешивать с `category_ids` или `include_uncategorized=true`. `GET /tasks/summary` одним снимком возвращает полные счётчики pending по общим фильтрам, серверное время, часовой пояс профиля и границы календарного дня. Параметры срока, статуса, страниц и сортировки этот агрегат не принимает. `GET /tasks/{task_id}` возвращает `{task: ...}` только владельцу; `task.completed_at` — дата последнего завершения текущего состояния или `null`. [Правила периодов и возврата в работу](docs/BUSINESS-LOGIC.md).
 
 `GET /me/bootstrap` возвращает пользователя с лимитами и `timezone`, категории, первые 20 задач, статистику, геймификацию и `focus` с серверным временем и сохраненными перерывами. Поле `active_pomodoro` сохранено для совместимости. При ошибке загрузки фокуса сервер возвращает ошибку, а не состояние ожидания.
 

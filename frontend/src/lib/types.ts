@@ -13,6 +13,7 @@ export interface Task {
   status: "pending" | "done" | "burnt";
   category_id?: number | null;
   deadline?: string | null;
+  completed_at?: string | null;
   reminders?: TaskReminder[];
   pomodoros_taken?: number;
   reward_claimed?: boolean;
@@ -68,6 +69,13 @@ export interface User {
 export interface TaskPage {
   tasks?: Task[];
   pagination: { limit: number; offset: number; total: number };
+}
+export interface TaskSummary {
+  server_now: string;
+  timezone: string;
+  day_start: string;
+  day_end: string;
+  counts: Record<"all" | "overdue" | "today" | "upcoming" | "undated", number>;
 }
 export interface Bootstrap extends TaskPage {
   focus?: FocusSnapshot;

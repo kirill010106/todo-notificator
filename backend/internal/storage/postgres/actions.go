@@ -114,7 +114,7 @@ func (s *Storage) bulkCompleteWithRewards(ctx context.Context, userID int64, tas
 			WHERE user_id = $1 AND id IN (%s) AND status <> 'done'
 			ORDER BY id FOR UPDATE
 		), updated AS (
-			UPDATE tasks t SET status = 'done',
+			UPDATE tasks t SET status = 'done', completed_at = CURRENT_TIMESTAMP,
 				reward_claimed = true, updated_at = CURRENT_TIMESTAMP
 			FROM candidates c WHERE t.id = c.id
 			RETURNING t.id, NOT c.reward_claimed AS rewarded

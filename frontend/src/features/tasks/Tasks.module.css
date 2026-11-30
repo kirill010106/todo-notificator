@@ -1,0 +1,54 @@
+.page { min-width: 0; }
+.toolbar { display: flex; gap: 10px; }
+.toolbar > form { flex: 1; min-width: 0; }
+.timeControls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.periods { display: flex; flex: 1; gap: 8px; flex-wrap: wrap; }
+.periods button, .chips button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 10px; padding: 8px 12px; }
+.periods button[aria-pressed=true] { background: var(--accent); color: white; border-color: var(--accent); }
+:global(:root[data-theme="dark"]) .periods button[aria-pressed=true] { color: #15291e; }
+.sort { max-width: 150px; min-width: 0; min-height: 44px; background: transparent; color: var(--muted); border: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.chips:empty { display: none; }
+.chips button { font-size: 12px; min-height: 36px; }
+.scope { color: var(--muted); font-size: 12px; line-height: 1.5; margin-block: 12px 0; }
+.listHeading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px; }
+.page .listHeading h2 { font-size: 14px; color: var(--muted); font-weight: 500; }
+.listHeading > div { display: flex; gap: 8px; align-items: center; }
+/* Override the shared workspace's mobile row and typography rules only here. */
+.page.page article { min-height: 76px; padding: 14px 13px; }
+.page.page.page article strong { font-size: 16px; }
+.page.page .metadata { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 10px; }
+.metadata > span { display: inline-flex; align-items: center; gap: 5px; }
+.rowActions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.rowActions > button { min-width: 44px; min-height: 44px; }
+.undo { max-width: 120px; font-size: 12px; }
+.completed { margin-top: 18px; }
+.completedToggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; border: 0; background: transparent; color: var(--muted); text-align: left; }
+.completedToggle > :last-child { margin-left: auto; }
+.completedToggle[aria-expanded=true] > :last-child { transform: rotate(180deg); }
+.completed > button:last-child { margin-top: 8px; }
+.contextNotice { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: var(--surface-alt); padding: 10px 14px; border-radius: 10px; margin-top: 12px; }
+.contextNotice > span { flex: 1 1 160px; }
+.categories { border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.categories label { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.categories input { width: 18px; height: 18px; }
+.mobilePeriod { display: none; }
+.legacy { margin-top: 24px; font-size: 12px; }
+@media (max-width: 767px) {
+  .page { margin-top: -8px; }
+  .page.page > header { margin-bottom: 8px; }
+  .periods { display: none; }
+  .timeControls { display: grid; grid-template-columns: minmax(0, 1fr) 124px; gap: 8px; margin-top: 10px; }
+  .mobilePeriod { display: flex; align-items: center; min-width: 0; color: var(--muted); font-size: 12px; }
+  .mobilePeriod select { flex: 1; width: 100%; min-width: 0; min-height: 44px; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px; font-size: 14px; }
+  .timeControls .sort { font-size: 12px; width: 124px; }
+  .toolbar { gap: 8px; }
+  .toolbar > button { font-size: 12px; padding-inline: 10px; }
+  .toolbar input { font-size: 16px; }
+  .listHeading { margin-block: 6px; min-height: 44px; }
+  .listHeading > div > button { min-height: 44px; font-size: 12px; padding: 6px 10px; }
+  .listHeading h2 { margin: 0; }
+  .page.page article { padding: 12px 6px; flex-wrap: wrap; }
+  .page article > button:nth-child(2) { min-width: 0; }
+  .undo { max-width: 90px; min-height: 44px; padding: 6px; }
+}

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-chi/render"
@@ -153,10 +154,47 @@ func parseFilter(r *http.Request) (domain.TaskFilter, error) {
 
 	if raw := r.URL.Query().Get("category_id"); raw != "" {
 		catID, err := strconv.ParseInt(raw, 10, 64)
-		if err != nil {
+		if err != nil || catID <= 0 {
 			return filter, errors.New("invalid category_id filter")
 		}
 		filter.CategoryID = &catID
+	}
+
+	if raw, ok := r.URL.Query()["category_ids"]; ok {
+		if len(raw) != 1 {
+			return filter, errors.New("category_ids must be one CSV parameter")
+		}
+		ids := strings.Split(raw[0], ",")
+		if len(ids) > 100 {
+			return filter, errors.New("category_ids supports at most 100 IDs")
+		}
+		seen := map[int64]bool{}
+		for _, rawID := range ids {
+			id, err := strconv.ParseInt(rawID, 10, 64)
+			if err != nil || id <= 0 {
+				return filter, errors.New("invalid category_ids")
+			}
+			if !seen[id] {
+				filter.CategoryIDs = append(filter.CategoryIDs, id)
+				seen[id] = true
+			}
+		}
+	}
+	if raw, ok := r.URL.Query()["has_reminders"]; ok {
+		if len(raw) != 1 || (raw[0] != "true" && raw[0] != "false") {
+			return filter, errors.New("invalid has_reminders")
+		}
+		value := raw[0] == "true"
+		filter.HasReminders = &value
+	}
+	if raw, ok := r.URL.Query()["include_uncategorized"]; ok {
+		if len(raw) != 1 || (raw[0] != "true" && raw[0] != "false") {
+			return filter, errors.New("invalid include_uncategorized")
+		}
+		filter.IncludeUncategorized = raw[0] == "true"
+	}
+	if filter.CategoryID != nil && (len(filter.CategoryIDs) > 0 || filter.IncludeUncategorized) {
+		return filter, errors.New("category_id cannot be combined with category_ids or include_uncategorized=true")
 	}
 
 	if raw := r.URL.Query().Get("sort_by"); raw != "" {

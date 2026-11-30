@@ -1,4 +1,6 @@
 import { type Page } from "@playwright/test";
+import type { Task } from "../src/lib/types";
+import { calendarBoundary } from "../src/features/tasks/task-filters";
 
 const now = new Date();
 now.setHours(18, 0, 0, 0);
@@ -57,6 +59,7 @@ export async function fixture(
   completedCount = 0,
   questsReady = false,
   authenticated = true,
+  seedTasks?: Task[],
 ) {
   let active = session
     ? {
@@ -96,7 +99,7 @@ export async function fixture(
     },
     { id: "bell", title: "Колокольчик", kind: "sound", price: 30, description: "Лёгкий сигнал завершения" },
   ];
-  const currentTasks = tasks.map((task) => ({ ...task }));
+  const currentTasks: Task[] = seedTasks ? structuredClone(seedTasks) : tasks.map((task) => ({ ...task, status: "pending", completed_at: null }));
   const categories = [
     { id: 1, name: "Работа" },
     { id: 2, name: "Личное" },
@@ -222,8 +225,32 @@ export async function fixture(
       const task = currentTasks.find(
         (task) => task.id === Number(path.split("/").at(-1)),
       );
-      if (task) Object.assign(task, route.request().postDataJSON());
+      if (task) {
+        const patch = route.request().postDataJSON();
+        if (patch.status && patch.status !== task.status) task.completed_at = patch.status === "done" ? new Date().toISOString() : null;
+        Object.assign(task, patch);
+      }
     }
+    if (path === "/tasks/bulk-complete") {
+      const ids = route.request().postDataJSON().task_ids;
+      currentTasks.filter(task => ids.includes(task.id)).forEach(task => { task.status = "done"; task.completed_at = new Date().toISOString(); });
+    }
+    if (method === "DELETE" && path.startsWith("/tasks/")) {
+      const index = currentTasks.findIndex(task => task.id === Number(path.split("/").at(-1)));
+      if (index >= 0) currentTasks.splice(index, 1);
+    }
+    const commonMatch = (task: Task) => {
+      const search = url.searchParams.get("search")?.toLowerCase();
+      const ids = (url.searchParams.get("category_ids") || url.searchParams.get("category_id") || "").split(",").filter(Boolean).map(Number);
+      const uncategorized = url.searchParams.get("include_uncategorized") === "true";
+      const reminder = url.searchParams.get("has_reminders");
+      return (!search || `${task.title} ${task.description}`.toLowerCase().includes(search)) &&
+        ((!ids.length && !uncategorized) || (!!task.category_id && ids.includes(task.category_id)) || (uncategorized && !task.category_id)) &&
+        (!reminder || Boolean(task.reminders?.length) === (reminder === "true"));
+    };
+    const profileDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Moscow", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const dayStart = calendarBoundary(profileDate, "Europe/Moscow");
+    const dayEnd = calendarBoundary(profileDate, "Europe/Moscow", true);
     let body: unknown = {
       status: "OK",
       id: 4,
@@ -287,11 +314,28 @@ export async function fixture(
         },
         overdue: { tasks: [], pagination: { limit: 20, offset: 0, total: 0 } },
       };
-    else if (path === "/tasks" && method === "GET")
-      body = {
-        tasks: currentTasks,
-        pagination: { total: currentTasks.length, limit: 100, offset: 0 },
-      };
+    else if (path === "/tasks/summary") {
+      const pending = currentTasks.filter(task => task.status === "pending" && commonMatch(task));
+      body = { server_now: new Date().toISOString(), timezone: "Europe/Moscow", day_start: dayStart, day_end: dayEnd, counts: {
+        all: pending.length,
+        overdue: pending.filter(task => task.deadline && task.deadline < dayStart).length,
+        today: pending.filter(task => task.deadline && task.deadline >= dayStart && task.deadline < dayEnd).length,
+        upcoming: pending.filter(task => task.deadline && task.deadline >= dayEnd).length,
+        undated: pending.filter(task => !task.deadline).length,
+      } };
+    } else if (path === "/tasks" && method === "GET") {
+      const limit = Number(url.searchParams.get("limit")) || 20, offset = Number(url.searchParams.get("offset")) || 0;
+      const status = url.searchParams.get("status");
+      const from = url.searchParams.get("deadline_from"), before = url.searchParams.get("deadline_before");
+      const filtered = currentTasks.filter(task => commonMatch(task) && (!status || status === "all" || task.status === status) &&
+        (!from || (!!task.deadline && task.deadline >= from)) && (!before || (!!task.deadline && task.deadline < before)) &&
+        (url.searchParams.get("has_deadline") !== "false" || !task.deadline));
+      body = { tasks: filtered.slice(offset, offset + limit), pagination: { total: filtered.length, limit, offset } };
+    } else if (/^\/tasks\/\d+$/.test(path) && method === "GET") {
+      const task = currentTasks.find(task => task.id === Number(path.split("/").at(-1)));
+      if (!task) { await route.fulfill({ status: 404, json: { code: "NOT_FOUND", message: "Задача не найдена" } }); return; }
+      body = { task };
+    }
     else if (path === "/pomodoros/active") {
       if (!active) {
         await route.fulfill({

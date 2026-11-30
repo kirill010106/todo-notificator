@@ -48,7 +48,7 @@ type Phase = "idle" | "focus" | "extra-break" | "rest";
 interface FocusValue {
   selectedTask: Task | null;
   chooseTask: (task: Task | null) => void;
-  requestStart: (task?: Task | null) => void;
+  requestStart: (task?: Task | null, onStarted?: () => void) => void;
   canCancel: boolean;
   cancel: () => Promise<void>;
   session: Session | null;
@@ -94,6 +94,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
   const [selectedTask, chooseTask] = useState<Task | null>(null);
   const [confirmation, setConfirmation] = useState<{
     task: Task | null;
+    onStarted?: () => void;
   } | null>(null);
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(false);
@@ -213,19 +214,10 @@ export function FocusProvider({ children }: { children: ReactNode }) {
         : "";
       const text = actionNotice(data.user.id, result, message);
       if (text) notify(text);
-      await refresh();
+      try { await refresh(); }
+      catch { notify("Изменение сохранено. Обнови страницу, чтобы синхронизировать данные."); }
       return result;
     } catch (error) {
-      if (
-        path === "/pomodoros/start" &&
-        error instanceof ApiError &&
-        error.status === 409
-      ) {
-        setError("");
-        await query.refetch();
-        notify("Восстановлена активная сессия.");
-        return null;
-      }
       setError(errorText(error));
       return null;
     } finally {
@@ -234,6 +226,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     }
   };
   const start = async (taskId?: number) => {
+    if (session) return false;
     const result = await perform(
       "/pomodoros/start",
       taskId ? { task_id: taskId } : {},
@@ -241,7 +234,16 @@ export function FocusProvider({ children }: { children: ReactNode }) {
     if (result) {
       attempted.current = null;
       notify("Время сосредоточиться. Сессия началась.");
-    } else if (!running.current) await query.refetch();
+    } else if (!running.current) {
+      const restored = await query.refetch();
+      if (!restored.isError && restored.data?.focus.phase === "focus" && restored.data.focus.session) {
+        setError("");
+        notify("Восстановлена активная сессия.");
+        return true;
+      }
+      if (restored.isError) setError("Не удалось проверить активную сессию. Повтори попытку.");
+    }
+    return !!result;
   };
   const stop = async (action: "completed" | "abandoned", finish: boolean) => {
     if (!session) return false;
@@ -280,7 +282,9 @@ export function FocusProvider({ children }: { children: ReactNode }) {
       value={{
         selectedTask,
         chooseTask,
-        requestStart: (task = selectedTask) => setConfirmation({ task }),
+        requestStart: (task = selectedTask, onStarted) => {
+          if (!busy && !session) setConfirmation({ task, onStarted });
+        },
         canCancel:
           !!session &&
           !!state?.cancel_until &&
@@ -302,7 +306,7 @@ export function FocusProvider({ children }: { children: ReactNode }) {
             breakIdentity(fresh) === expectedId &&
             Date.parse(fresh.phase_ends_at) > Date.parse(fresh.server_now) + Math.max(0, Date.now() - result.dataUpdatedAt);
         },
-        start,
+        start: async (taskId) => { await start(taskId); },
         stop,
         pause,
         resume,
@@ -337,10 +341,12 @@ export function FocusProvider({ children }: { children: ReactNode }) {
           {error && <p role="alert">{error}</p>}
           <div className={u.confirmationActions}>
             <Button
-              disabled={busy}
+              disabled={busy || !!session}
               onClick={async () => {
-                await start(confirmation?.task?.id);
-                setConfirmation(null);
+                if (await start(confirmation?.task?.id)) {
+                  confirmation?.onStarted?.();
+                  setConfirmation(null);
+                }
               }}
             >
               Начать сессию
