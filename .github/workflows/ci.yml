@@ -60,6 +60,30 @@ jobs:
       - run: ansible-playbook -i localhost, ansible/deploy.yml --syntax-check
       - run: python -m unittest discover -s scripts -p 'test_provisioning.py' -v
 
+  docs-ci:
+    name: Swagger documentation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+      - run: npm ci
+        working-directory: ./docs
+      - run: npm test
+        working-directory: ./docs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install PyYAML==6.0.3
+      - run: python -m unittest discover -s scripts -p 'test_api_error_contract.py' -v
+      - name: Require PowerShell for launcher tests
+        shell: pwsh
+        run: $PSVersionTable.PSVersion
+      - run: python -m unittest discover -s scripts -p 'test_dev_swagger.py' -v
+
   frontend-ci:
     name: Frontend CI
     runs-on: ubuntu-latest

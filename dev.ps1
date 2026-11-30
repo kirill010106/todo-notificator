@@ -1,6 +1,8 @@
 ﻿param(
     [switch]$SkipDatabases,
-    [switch]$SkipFrontend
+    [switch]$SkipFrontend,
+    [switch]$SkipSwagger,
+    [ValidateRange(1, 65535)][int]$SwaggerPort = 8085
 )
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -34,12 +36,29 @@ if (-not (Get-Command air -ErrorAction SilentlyContinue)) {
 
 $frontendDir = Join-Path $PSScriptRoot 'frontend'
 $viteEntry = Join-Path $frontendDir 'node_modules\vite\bin\vite.js'
-if (-not $SkipFrontend) {
+if (-not $SkipFrontend -or -not $SkipSwagger) {
     if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
-        throw "Node.js не найден в PATH. Установите Node.js или используйте -SkipFrontend."
+        throw "Node.js не найден в PATH. Установите Node.js или используйте -SkipFrontend -SkipSwagger."
     }
+}
+if (-not $SkipFrontend) {
     if (-not (Test-Path -LiteralPath $viteEntry -PathType Leaf)) {
         throw "Не установлены зависимости frontend. Выполните npm ci в папке frontend или используйте -SkipFrontend."
+    }
+}
+
+$swaggerDir = Join-Path $PSScriptRoot 'docs'
+$swaggerEntry = Join-Path $swaggerDir 'server.js'
+$swaggerUrl = "http://127.0.0.1:$SwaggerPort"
+if (-not $SkipSwagger) {
+    if (-not (Test-Path -LiteralPath $swaggerEntry -PathType Leaf)) {
+        throw "Не найден docs/server.js для запуска Swagger."
+    }
+    foreach ($dependency in @('express', 'swagger-ui-express', 'yamljs')) {
+        $manifest = Join-Path $swaggerDir "node_modules\$dependency\package.json"
+        if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) {
+            throw "Не установлены зависимости Swagger. Выполните npm --prefix docs ci или используйте -SkipSwagger."
+        }
     }
 }
 
@@ -183,6 +202,7 @@ Write-Host "Activity Logger PID: $($activityProc.Id)" -ForegroundColor Cyan
 
 # --- 6. Ожидание и Graceful остановка дочерних окон ---
 $frontendProc = $null
+$swaggerProc = $null
 try {
     if (-not $SkipFrontend) {
         $frontendLogDir = Join-Path $PSScriptRoot 'tmp\frontend'
@@ -202,14 +222,56 @@ try {
         Write-Host "Журналы frontend: $frontendLogDir" -ForegroundColor Gray
     }
 
+    if (-not $SkipSwagger) {
+        $swaggerLogDir = Join-Path $PSScriptRoot 'tmp\swagger'
+        New-Item -ItemType Directory -Path $swaggerLogDir -Force | Out-Null
+        $swaggerOutput = Join-Path $swaggerLogDir 'swagger.log'
+        $swaggerError = Join-Path $swaggerLogDir 'swagger-error.log'
+        $swaggerProc = Start-Process node -WorkingDirectory $swaggerDir `
+            -ArgumentList @("`"$swaggerEntry`"", [string]$SwaggerPort) `
+            -WindowStyle Hidden -RedirectStandardOutput $swaggerOutput `
+            -RedirectStandardError $swaggerError -PassThru
+
+        $swaggerReady = $false
+        for ($attempt = 0; $attempt -lt 40; $attempt++) {
+            if ($swaggerProc.HasExited) {
+                throw "Swagger завершился (код $($swaggerProc.ExitCode)). Проверьте $swaggerError. Если порт $SwaggerPort занят, выберите другой через -SwaggerPort."
+            }
+            # Only this child's post-listen log can establish ownership of the URL.
+            if ((Test-Path -LiteralPath $swaggerOutput) -and
+                (Select-String -LiteralPath $swaggerOutput -SimpleMatch -Pattern $swaggerUrl -Quiet)) {
+                try {
+                    $response = Invoke-WebRequest -Uri $swaggerUrl -UseBasicParsing -TimeoutSec 1
+                    $swaggerReady = $response.StatusCode -eq 200 -and -not $swaggerProc.HasExited
+                } catch {
+                    $swaggerReady = $false
+                }
+                if ($swaggerReady) { break }
+            }
+            Start-Sleep -Milliseconds 250
+        }
+        if (-not $swaggerReady) {
+            throw "Swagger не стал доступен за время ожидания. Проверьте $swaggerOutput и $swaggerError."
+        }
+        Write-Host "Swagger PID:         $($swaggerProc.Id)" -ForegroundColor Cyan
+        Write-Host "Swagger: $swaggerUrl" -ForegroundColor Green
+        Write-Host "Журналы Swagger: $swaggerLogDir" -ForegroundColor Gray
+    }
+
     Write-Host "`nНажмите Ctrl+C в этом окне для остановки всех сервисов..." -ForegroundColor Yellow
     while (-not $backendProc.HasExited) {
         if ($null -ne $frontendProc -and $frontendProc.HasExited) {
             throw "Frontend завершился (код $($frontendProc.ExitCode)). Проверьте $frontendError. Если порт 3030 занят, остановите прежний frontend или используйте -SkipFrontend."
         }
+        if ($null -ne $swaggerProc -and $swaggerProc.HasExited) {
+            throw "Swagger завершился (код $($swaggerProc.ExitCode)). Проверьте $swaggerError."
+        }
         Start-Sleep -Milliseconds 500
     }
 } finally {
+    if ($null -ne $swaggerProc -and -not $swaggerProc.HasExited) {
+        Stop-Process -Id $swaggerProc.Id -Force -ErrorAction SilentlyContinue
+    }
     if ($null -ne $frontendProc -and -not $frontendProc.HasExited) {
         Stop-Process -Id $frontendProc.Id -Force -ErrorAction SilentlyContinue
     }
