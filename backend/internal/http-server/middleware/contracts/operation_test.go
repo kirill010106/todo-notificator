@@ -45,6 +45,10 @@ func TestCommandMiddlewareRejectsInvalidRequestsBeforeExecution(t *testing.T) {
 		auth        bool
 	}{
 		{name: "anonymous", want: 401},
+		{name: "ASCII limit", key: strings.Repeat("x", 128), want: 201, calls: 1, auth: true},
+		{name: "Unicode limit", key: strings.Repeat("я🚀", 64), want: 201, calls: 1, auth: true},
+		{name: "oversized Unicode key", key: strings.Repeat("я", 129), want: 400, auth: true},
+		{name: "invalid UTF-8", key: "\xff", want: 400, auth: true},
 		{name: "oversized key", key: strings.Repeat("x", 129), want: 400, auth: true},
 		{name: "body too large", body: io.NopCloser(strings.NewReader(strings.Repeat("x", (1<<20)+1))), want: 413, auth: true},
 		{name: "body read failed", body: brokenBody{}, want: 413, auth: true},

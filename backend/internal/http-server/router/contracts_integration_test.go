@@ -302,6 +302,37 @@ func TestAPIContracts(t *testing.T) {
 		request("PATCH", path, `{"reminders":[],"deadline":null}`, "reminder-clear", 200)
 	})
 
+	t.Run("downgrade rejects four to three without changing reminders", func(t *testing.T) {
+		require.NoError(t, store.SetPremiumStatus(ctx, user, true))
+		created := request("POST", "/tasks", `{"title":"Downgrade","deadline":"2099-01-01T12:00:00Z","reminders":[{"offset_minutes":0},{"offset_minutes":1},{"offset_minutes":2},{"offset_minutes":3}]}`, "downgrade-create", 201)
+		id := int64(created["id"].(float64))
+		require.NoError(t, store.SetPremiumStatus(ctx, user, false))
+
+		snapshot := func() string {
+			t.Helper()
+			var rows string
+			var scheduled int
+			require.NoError(t, store.DB.QueryRowContext(ctx, `
+				SELECT jsonb_agg(r ORDER BY id)::text, count(*) FILTER (WHERE status='scheduled')
+				FROM task_reminders r WHERE task_id=$1`, id).Scan(&rows, &scheduled))
+			require.Equal(t, 4, scheduled)
+			return rows
+		}
+		before := snapshot()
+		task, err := store.GetTask(ctx, user, id)
+		require.NoError(t, err)
+		require.Len(t, task.Reminders, 4)
+		var keep []domain.ReminderInput
+		for _, r := range task.Reminders[:3] {
+			keep = append(keep, domain.ReminderInput{ID: r.ID, OffsetMinutes: r.OffsetMinutes})
+		}
+		body, err := json.Marshal(map[string]any{"reminders": keep})
+		require.NoError(t, err)
+		failed := request("PATCH", fmt.Sprintf("/tasks/%d", id), string(body), "downgrade-reduce", 403)
+		require.Equal(t, "REMINDER_LIMIT_REACHED", failed["code"])
+		require.Equal(t, before, snapshot())
+	})
+
 	t.Run("shop purchases replay and cancellation has no penalty", func(t *testing.T) {
 		initial := request("GET", "/me/shop", "", "", 200)
 		require.NotEmpty(t, initial["catalog"])

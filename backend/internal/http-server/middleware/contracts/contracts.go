@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"unicode/utf8"
 )
 
 type Executor interface {
@@ -25,7 +26,11 @@ func Operation(store Executor, handler http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		key := r.Header.Get("Idempotency-Key")
-		if len(key) > 128 {
+		if !utf8.ValidString(key) {
+			writeError(w, r, 400, apiresponse.InvalidIdempotencyKey, "Ключ должен быть в кодировке UTF-8")
+			return
+		}
+		if utf8.RuneCountInString(key) > 128 {
 			writeError(w, r, 400, apiresponse.InvalidIdempotencyKey, "Ключ не должен превышать 128 символов")
 			return
 		}

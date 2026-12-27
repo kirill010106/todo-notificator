@@ -23,7 +23,8 @@ func PlanReminders(existing []TaskReminder, inputs *[]ReminderInput, deadline *t
 	result := make([]TaskReminder, 0, len(desired))
 	ids := map[int64]bool{}
 	times := map[string]bool{}
-	changed := false
+	// Removed reminders never enter the loop over the desired list.
+	changed := len(desired) != len(existing)
 	for i, input := range desired {
 		field := fmt.Sprintf("reminders.%d", i)
 		old, found := byID[input.ID]

@@ -69,7 +69,17 @@ func TestReminderRules(t *testing.T) {
 		require.Len(t, result, 4)
 		inputs := []ReminderInput{{ID: 1, OffsetMinutes: ptr(0)}, {ID: 2, OffsetMinutes: ptr(1)}, {ID: 3, OffsetMinutes: ptr(2)}}
 		_, err = PlanReminders(existing, &inputs, &deadline, false, false, now)
+		var problem *ContractError
+		require.ErrorAs(t, err, &problem)
+		require.Equal(t, 403, problem.Status)
+		require.Equal(t, "REMINDER_LIMIT_REACHED", problem.Code)
+		result, err = PlanReminders(existing, &inputs, &deadline, false, true, now)
 		require.NoError(t, err)
+		require.Len(t, result, 3)
+		inputs = inputs[:2]
+		result, err = PlanReminders(existing, &inputs, &deadline, false, false, now)
+		require.NoError(t, err)
+		require.Len(t, result, 2)
 		moved := deadline.Add(time.Hour)
 		_, err = PlanReminders(existing, nil, &moved, true, false, now)
 		require.Error(t, err)
